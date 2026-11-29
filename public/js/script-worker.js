@@ -3,7 +3,8 @@
 
 import { TA } from './indicators.js';
 import { runBacktest } from './backtest.js';
-import { LIMITS } from './script-sanitize.js';
+import { LIMITS, normalizeColorInput, normalizeTimeInput, validInputKey, safeColor } from './script-sanitize.js';
+import { createDrawingApi, DRAW_LIMITS } from './script-drawings-data.js';
 
 // Scripts can be shared publicly, so take away everything that reaches the network, the app's
 // storage or the page before any script runs. (`(() => {}).constructor('return this')()` gets around
@@ -82,7 +83,7 @@ function run({ code, data, inputs = {}, ctx = {} }) {
 
   const out = {
     meta: { name: 'Untitled script', short: '', overlay: false, precision: null },
-    inputs: [], plots: [], hlines: [], fills: [], markers: [], consts: {},
+    inputs: [], plots: [], hlines: [], fills: [], markers: [], consts: {}, drawings: [], notices: [],
   };
 
   const toSeries = (v, what) => {
@@ -165,6 +166,12 @@ function run({ code, data, inputs = {}, ctx = {} }) {
 
   const api = {
     strategy,
+    draw: createDrawingApi(n, out.drawings, safeColor, !!ctx.noPlots),
+    notify(key, text) {
+      if (ctx.noPlots) return;
+      if (out.notices.length >= DRAW_LIMITS.notices) throw new Error(`notify(): at most ${DRAW_LIMITS.notices} notices per run`);
+      if (typeof key === 'string' && key.length && typeof text === 'string') out.notices.push({ key: key.slice(0, 80), text: text.slice(0, 200) });
+    },
     // data
     open, high, low, close, volume, time, hl2, hlc3, ohlc4, n,
     bar_index: Array.from({ length: n }, (_, i) => i),
@@ -175,24 +182,39 @@ function run({ code, data, inputs = {}, ctx = {} }) {
       out.meta.name = String(name || 'Untitled script').slice(0, 60);
       out.meta.short = String(opts.shortName || '').slice(0, 30);
       out.meta.overlay = !!opts.overlay;
+      if (opts.inputsInLegend === false) out.meta.inputsInLegend = false;
       if (opts.precision != null) out.meta.precision = Math.max(0, Math.min(10, Math.round(opts.precision)));
     },
     input(title, def, opts = {}) {
       if (out.inputs.length >= LIMITS.inputs) throw new Error(`input(): a script can have at most ${LIMITS.inputs} inputs`);
-      const key = `in${out.inputs.length}`;
-      const type = typeof def === 'boolean' ? 'bool' : typeof def === 'string' ? (opts.options ? 'select' : 'text') : 'number';
+      if (opts.key !== undefined && !validInputKey(opts.key)) throw new Error(`input("${title}"): key must be an ASCII identifier of at most 48 characters`);
+      const key = opts.key ?? `in${out.inputs.length}`;
+      if (out.inputs.some((p) => p.key === key)) throw new Error(`input("${title}"): duplicate key "${key}"`);
+      const explicit = ['color', 'time', 'textarea'].includes(opts.type) ? opts.type : null;
+      const type = explicit || (typeof def === 'boolean' ? 'bool' : typeof def === 'string' ? (opts.options ? 'select' : 'text') : 'number');
+      if (type === 'color') {
+        def = normalizeColorInput(def);
+        if (!def) throw new Error(`input("${title}"): a color default must be #RRGGBB`);
+      }
+      if (type === 'time' && !normalizeTimeInput(def)) throw new Error(`input("${title}"): a time default must be HH:MM (00:00–23:59)`);
+      if ((type === 'time' || type === 'textarea') && typeof def !== 'string') throw new Error(`input("${title}"): default must be text`);
       if (type === 'number' && !Number.isFinite(def)) throw new Error(`input("${title}"): default must be a number, true/false or text`);
       if (typeof def === 'string' && def.length > LIMITS.text) throw new Error(`input("${title}"): text can be at most ${LIMITS.text} characters`);
       const options = type === 'select' ? Array.from(opts.options, String) : undefined;
       if (options && (options.length > LIMITS.options || options.some((o) => o.length > LIMITS.optionText))) {
         throw new Error(`input("${title}"): at most ${LIMITS.options} options of up to ${LIMITS.optionText} characters`);
       }
-      out.inputs.push({ key, title: String(title), def, type, options, min: opts.min, max: opts.max, step: opts.step });
+      const metadataText = (v, max) => typeof v === 'string' ? v.slice(0, max) : undefined;
+      out.inputs.push({ key, title: String(title), def, type, options, min: opts.min, max: opts.max, step: opts.step,
+        group: metadataText(opts.group, 60), inline: metadataText(opts.inline, 40), hideLabel: opts.hideLabel === true,
+        tooltip: metadataText(opts.tooltip, 240) });
       const v = inputs[key];
       if (v === undefined) return def;
+      if (type === 'color') return normalizeColorInput(v) || def;
+      if (type === 'time') return normalizeTimeInput(v) || def;
       if (type === 'number') return Number.isFinite(Number(v)) ? Number(v) : def;
       if (type === 'bool') return !!v;
-      return String(v);
+      return String(v).slice(0, LIMITS.text);
     },
     plot(series, opts = {}) {
       if (out.plots.length >= LIMITS.plots) throw new Error(`plot(): a script can draw at most ${LIMITS.plots} plots`);
@@ -210,6 +232,7 @@ function run({ code, data, inputs = {}, ctx = {} }) {
         type: STYLES.includes(opts.style) ? opts.style : 'line',
         width: opts.width ? Math.max(1, Math.min(4, Number(opts.width))) : undefined,
         values: Float64Array.from(values),
+        ...(opts.editable === false ? { editable: false } : {}),
       });
       return key;
     },
@@ -276,7 +299,7 @@ function run({ code, data, inputs = {}, ctx = {} }) {
   }
   // A backtest over a date range shows only its report: a value per bar for each plot would be a lot
   // of memory over a million bars, for lines nobody sees.
-  if (ctx.noPlots) { out.plots = []; out.fills = []; }
+  if (ctx.noPlots) { out.plots = []; out.fills = []; out.hlines = []; out.markers = []; out.drawings = []; out.notices = []; }
   return { ok: true, result: { ...out, logs } };
 }
 
