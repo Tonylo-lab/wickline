@@ -734,3 +734,282 @@ ok('overflow row identity includes drawing type and cannot reuse a stale price r
   assert.equal(row.dataset.type, 'vline'); assert.equal(row.dataset.time, '1700000000'); assert.equal('price' in row.dataset, false); assert.doesNotMatch(row.textContent, /Price:|undefined|NaN/);
 });
 console.log(`\n${count} script text layout checks passed`);
+
+// Frozen source-G8jKje extreme-physical-space: 126x136 CSS px, native DPR 1.5.
+// Font metrics and true projected anchors are captured inputs, NOT diagnostic paint exemptions.
+// Preserve original drawing-array IDs, real prices/times, full names and offscreen identities.
+const overflowNativeMetrics = Object.fromEntries([
+  ['Close', 'left', 'middle', 25.449264526367188, 0, 25.909271240234375, 4.203125, 4.796875],
+  ['16:00', 'left', 'bottom', 24.979949951171875, 0, 25.429962158203125, 9.203125, -0.203125],
+  ['NYPM High', 'center', 'top', 50.96995544433594, 25.48497772216797, 25.41498565673828, -0.796875, 11.796875],
+  ['NYPM Low', 'center', 'top', 48.512939453125, 24.2564697265625, 25.236480712890625, -0.796875, 9.796875],
+  ['Midday', 'left', 'middle', 34.10997009277344, 0, 34.89997863769531, 4.203125, 6.796875],
+  ['12:00', 'left', 'bottom', 24.979949951171875, 0, 25.429962158203125, 9.203125, -0.203125],
+  ['NYAM High', 'center', 'top', 50.53974914550781, 25.269874572753906, 25.19988250732422, -0.796875, 11.796875],
+  ['NYAM Low', 'left', 'middle', 48.082733154296875, 0, 49.062744140625, 4.203125, 4.796875],
+  ['NY Open', 'left', 'middle', 40.03996276855469, 0, 39.939971923828125, 4.203125, 6.796875],
+  ['09:30', 'left', 'bottom', 24.979949951171875, 0, 25.429962158203125, 9.203125, -0.203125],
+  ['LNDN High', 'center', 'top', 50.74995422363281, 25.374977111816406, 25.30498504638672, -0.796875, 11.796875],
+  ['LNDN Low', 'center', 'top', 48.292938232421875, 24.146469116210938, 25.126480102539062, -0.796875, 9.796875],
+  ['PDH', 'left', 'middle', 20.489974975585938, 0, 20.209976196289062, 4.203125, 3.796875],
+  ['PDL', 'left', 'middle', 18.639968872070312, 0, 19.209976196289062, 4.203125, 3.796875],
+  ['PD Mid', 'left', 'middle', 32.51995849609375, 0, 32.31996154785156, 4.203125, 4.796875],
+  ['ASIA High', 'center', 'top', 45.029937744140625, 23.514968872070312, 22.444976806640625, -0.796875, 11.796875],
+  ['NYAM Low', 'center', 'top', 48.082733154296875, 24.041366577148438, 25.021377563476562, -0.796875, 9.796875],
+].map(([text, align, base, width, left, right, ascent, descent]) => [`${text}|${align}|${base}`,
+  { width, actualBoundingBoxLeft: left, actualBoundingBoxRight: right, actualBoundingBoxAscent: ascent, actualBoundingBoxDescent: descent }]));
+const overflowNativeRows = [
+  [2, 'text', 'Close', 58201.28979346589, 1795956900, '#ff0000', 'left', 'right', 120.25, 67.99651667906778],
+  [3, 'vline', '16:00', null, 1795928400, '#ff0000', 'left', 'above', 72.75, 135],
+  [6, 'text', 'NYPM High', 58275.99883918832, 1795929000, '#e040fb', 'center', 'below', 73.75, 30.613533229004616],
+  [8, 'text', 'NYPM Low', 58161.99605101292, 1795929000, '#e040fb', 'center', 'below', 73.75, 87.65835695029861],
+  [10, 'text', 'Midday', 58198.99642139796, 1795956900, '#ffa500', 'left', 'right', 120.25, 69.14407637858169],
+  [11, 'vline', '12:00', null, 1795914000, '#ffa500', 'left', 'above', 48.75, 135],
+  [14, 'text', 'NYAM High', 58221.99864226426, 1795912200, '#089981', 'center', 'below', 45.75, 57.63420319462574],
+  [16, 'text', 'NYAM Low', 58100, 1795956900, '#089981', 'left', 'right', 120.25, 118.68],
+  [18, 'text', 'NY Open', 58163.553010487914, 1795956900, '#0000ff', 'left', 'right', 120.25, 86.87928408538072],
+  [19, 'vline', '09:30', null, 1795905000, '#008000', 'left', 'above', 33.75, 135],
+  [22, 'text', 'LNDN High', 58231.829090506544, 1795912200, '#f23645', 'center', 'below', 45.75, 52.715234140820655],
+  [24, 'text', 'LNDN Low', 58140.004180331605, 1795900200, '#f23645', 'center', 'below', 25.75, 98.66267014645197],
+  [26, 'text', 'PDH', 58310, 1795956900, '#787b86', 'left', 'right', 120.25, 13.599999999999994],
+  [28, 'text', 'PDL', 58100, 1795956900, '#787b86', 'left', 'right', 120.25, 118.68],
+  [30, 'text', 'PD Mid', 58205, 1795956900, '#787b86', 'left', 'right', 120.25, 66.13999999999999],
+  [33, 'text', 'ASIA High', 58287.99728138312, 1795929000, '#2962ff', 'center', 'below', 73.75, 24.60974129648497],
+  [35, 'text', 'ASIA Low', 58172.00382903306, 1795878000, '#2962ff', 'center', 'below', -11.25, 82.65065545336063],
+  [38, 'text', 'NYPM High', 58275.99883918832, 1795842600, '#e040fb', 'center', 'below', -70.25, 30.613533229004616],
+  [40, 'text', 'NYPM Low', 58161.99605101292, 1795842600, '#e040fb', 'center', 'below', -70.25, 87.65835695029861],
+  [43, 'text', 'NYAM High', 58221.99864226426, 1795825800, '#089981', 'center', 'below', -98.25, 57.63420319462574],
+  [45, 'text', 'NYAM Low', 58105, 1795900200, '#089981', 'center', 'below', 25.75, 116.17809523809524],
+  [48, 'text', 'LNDN High', 58231.829090506544, 1795825800, '#f23645', 'center', 'below', -98.25, 52.715234140820655],
+  [50, 'text', 'LNDN Low', 58140.004180331605, 1795813800, '#f23645', 'center', 'below', -118.25, 98.66267014645197],
+  [52, 'text', 'PDH', 58290, 1795870500, '#787b86', 'left', 'right', -23.75, 23.60761904761904],
+  [54, 'text', 'PDL', 58080, 1795870500, '#787b86', 'left', 'right', -23.75, 128.68761904761905],
+  [56, 'text', 'PD Mid', 58185, 1795870500, '#787b86', 'left', 'right', -23.75, 76.14761904761905],
+  [59, 'text', 'ASIA High', 58267.99728138312, 1795825800, '#2962ff', 'center', 'below', -98.25, 34.617360344104014],
+  [61, 'text', 'ASIA Low', 58152.00382903306, 1795791600, '#2962ff', 'center', 'below', -155.25, 92.65827450097967],
+  [64, 'text', 'NYPM High', 58255.99883918832, 1795756200, '#e040fb', 'center', 'below', -214.25, 40.62115227662366],
+  [66, 'text', 'NYPM Low', 58141.99605101292, 1795756200, '#e040fb', 'center', 'below', -214.25, 97.66597599791767],
+  [69, 'text', 'NYAM High', 58201.99864226426, 1795739400, '#089981', 'center', 'below', -242.25, 67.64182224224479],
+  [71, 'text', 'NYAM Low', 58085, 1795956900, '#089981', 'left', 'right', 120.25, 126.18571428571428],
+  [74, 'text', 'LNDN High', 58211.829090506544, 1795739400, '#f23645', 'center', 'below', -242.25, 62.7228531884397],
+  [76, 'text', 'LNDN Low', 58120.004180331605, 1795727400, '#f23645', 'center', 'below', -262.25, 108.67028919407102],
+  [78, 'text', 'PDH', 58270, 1795784100, '#787b86', 'left', 'right', -167.75, 33.615238095238084],
+  [80, 'text', 'PDL', 58060, 1795784100, '#787b86', 'left', 'right', -167.75, 138.6952380952381],
+  [82, 'text', 'PD Mid', 58165, 1795784100, '#787b86', 'left', 'right', -167.75, 86.15523809523809],
+  [84, 'text', 'ASIA High', 58247.99728138312, 1795739400, '#2962ff', 'center', 'below', -242.25, 44.62497939172306],
+  [86, 'text', 'ASIA Low', 58132.00382903306, 1795705200, '#2962ff', 'center', 'below', -299.25, 102.66589354859872],
+];
+class OverflowNativeContext extends TableInkContext {
+  measureText(text) {
+    const metrics = overflowNativeMetrics[`${text}|${this.textAlign}|${this.textBaseline}`];
+    if (!metrics) return super.measureText(text);
+    assert.equal(this.font, '10px sans-serif');
+    const copy = { ...metrics }; this.measures.push({ text, font: this.font, align: this.textAlign, baseline: this.textBaseline, metrics: copy }); return copy;
+  }
+}
+function overflowNativeFixture(withDOM = true) {
+  // Empty non-text placeholders keep original IDs without introducing extra ink/obstacles.
+  const items = Array.from({ length: 87 }, () => ({ type: 'line', t1: null, t2: null, p1: null, p2: null }));
+  const times = new Map(), prices = new Map();
+  for (const [id, type, text, p1, t1, color, align, position, x, y] of overflowNativeRows) {
+    items[id] = type === 'vline' ? footerItem(text, t1, { color, width: 1 }) : drawText(text, p1, { t1, color, align, position });
+    times.set(t1, x); if (type === 'text') prices.set(p1, y);
+  }
+  const f = fixture(items, 126, 136, withDOM);
+  f.chart.timeScale = () => ({ timeToCoordinate: (t) => times.get(t) ?? null, options: () => ({ barSpacing: .5 }) });
+  f.series.priceToCoordinate = (p) => prices.get(p) ?? null;
+  return { ...f, items, paintNative: () => paintFooters(f, new OverflowNativeContext()) };
+}
+function overflowNaturalLabels(f) {
+  const ctx = new OverflowNativeContext();
+  return overflowNativeRows.map(([id, type, , , , , , , anchorX]) => {
+    const item = f.items[id], anchorY = type === 'vline' ? f.state.height - 1 : f.series.priceToCoordinate(item.p1);
+    const identity = { ...item, ...(type === 'vline' ? { fontSize: 10, align: 'left', position: 'above' } : {}), id, anchorX, anchorY };
+    if (anchorX < 0 || anchorX >= f.state.width || anchorY < 0 || anchorY >= f.state.height) return { ...identity, bounds: null };
+    const x = anchorX + (type === 'vline' ? 4 : item.align === 'center' ? 0 : item.align === 'right' ? -6 : 6);
+    const y = type === 'vline' ? f.state.height - 5 : anchorY + (item.position === 'below' ? 4 : item.position === 'above' ? -4 : 0);
+    ctx.font = '10px sans-serif'; ctx.textAlign = identity.align; ctx.textBaseline = baseline(identity.position);
+    return { ...identity, x, y, bounds: measureTextBounds(ctx, item.text, x, y, 10) };
+  });
+}
+const overflowNativePlaced = [2, 6, 8, 10, 11, 14, 18, 19, 26, 30, 33];
+const overflowNativeReasons = [[3, 'overflow-ui-obscures-leader'], [16, 'overflow-ui-obscures-anchor'],
+  [22, 'no-free-slot'], [24, 'no-free-slot'], [28, 'overflow-ui-obscures-anchor'], [45, 'no-free-slot'], [71, 'overflow-ui-obscures-anchor']];
+const overflowNativePanel = { left: 50, right: 122, top: 104, bottom: 132 };
+ok('126x136 native counterexample keeps the fixed badge and yields exactly 11 placed, 7 honest overflow, 21 offscreen', () => {
+  const f = overflowNativeFixture(); f.paintNative(); const records = f.primitive.textLayout;
+  assert.deepEqual(f.primitive.textOverflow.bounds, overflowNativePanel);
+  assert.deepEqual(records.filter((r) => r.status === 'placed').map((r) => r.id), overflowNativePlaced);
+  assert.deepEqual(records.filter((r) => r.status === 'overflow').map((r) => [r.id, r.reason]), overflowNativeReasons);
+  assert.equal(records.filter((r) => r.status === 'offscreen').length, 21);
+  const unfiltered = layoutScriptText(overflowNaturalLabels(f), { width: 126, height: 136, obstacles: [overflowNativePanel] });
+  assert.equal(unfiltered.filter((r) => r.status === 'placed').length, 15);
+  const nyam = unfiltered.find((r) => r.id === 16); near(nyam.anchorX, 120.25); near(nyam.anchorY, 118.68);
+  near(nyam.leader.to.x, 120.25); near(nyam.leader.to.y, 90.45523195029861);
+});
+ok('B preserves every unaffected record and coordinate from the existing full-pane second layout', () => {
+  const f = overflowNativeFixture(); f.paintNative();
+  const unfiltered = layoutScriptText(overflowNaturalLabels(f), { width: 126, height: 136, obstacles: [overflowNativePanel] });
+  for (const item of f.primitive.textLayout.filter((r) => !r.reason?.startsWith('overflow-ui-')))
+    assert.deepEqual(item, unfiltered.find((r) => r.id === item.id));
+  disjoint(f.primitive.textLayout, 126, 136, [overflowNativePanel]);
+});
+ok('a real footer anchor outside UI still overflows when only its displaced route is actually cut', () => {
+  const f = overflowNativeFixture(); f.paintNative();
+  const item = f.primitive.textLayout.find((r) => r.id === 3);
+  assert.equal(item.status, 'overflow'); assert.equal(item.reason, 'overflow-ui-obscures-leader');
+  assert.equal(item.anchorX, 72.75); assert.equal(item.anchorY, 135); assert.ok(item.anchorY > overflowNativePanel.bottom + 1);
+  const before = layoutScriptText(overflowNaturalLabels(f), { width: 126, height: 136, obstacles: [overflowNativePanel] }).find((r) => r.id === 3);
+  assert.ok(rawSegmentHitsInk(before.leader.from, before.leader.to, { left: 49, right: 123, top: 103, bottom: 133 }));
+});
+ok('UI overflow keeps full price/caption identity and natural preferred metrics but no stale placed geometry', () => {
+  const f = overflowNativeFixture(); f.paintNative(); const natural = overflowNaturalLabels(f);
+  for (const r of f.primitive.textLayout.filter((r) => r.reason?.startsWith('overflow-ui-'))) {
+    const source = natural.find((p) => p.id === r.id), { x, y, bounds, ...identity } = source;
+    assert.deepEqual(r, { ...identity, status: 'overflow', reason: r.reason, preferred: { x, y, bounds } });
+    for (const key of ['x', 'y', 'bounds', 'leader', 'dx', 'dy']) assert.equal(key in r, false);
+  }
+  const records = f.primitive.textLayout;
+  assert.deepEqual([16, 28].map((id) => records.find((r) => r.id === id).p1), [58100, 58100]);
+  assert.equal(records.find((r) => r.id === 71).p1, 58085);
+  assert.equal('p1' in records.find((r) => r.id === 3), false);
+});
+ok('one final DOM list commit retains all seven full names, exact prices/times and the price-free vline row', () => {
+  const f = overflowNativeFixture(), ui = f.primitive.textOverflow, calls = [], original = ui.update.bind(ui);
+  ui.update = (records, options) => { calls.push({ ids: records.map((r) => r.id), preview: options.preview === true }); return original(records, options); };
+  f.paintNative(); assert.deepEqual(calls.map((c) => c.preview), [true, false]);
+  assert.deepEqual(calls[1].ids, overflowNativeReasons.map(([id]) => id));
+  const rows = ui.element.children[1].children; assert.equal(rows.length, 7); assert.equal(ui.element.children[0].textContent, '+7');
+  for (const row of rows) {
+    const r = f.primitive.textLayout.find((p) => p.id === Number(row.dataset.scriptTextIndex));
+    assert.equal(row.dataset.type, r.type); assert.equal(row.dataset.text, r.text); assert.equal(row.children[1].textContent, r.text);
+    assert.equal(row.dataset.time, String(r.t1)); assert.equal(row.dataset.color, r.color); assert.match(row.textContent, new RegExp(r.color));
+    if (r.type === 'vline') { assert.equal('price' in row.dataset, false); assert.doesNotMatch(row.textContent, /Price:|undefined|NaN/); }
+    else { assert.equal(row.dataset.price, String(r.p1)); assert.ok(row.textContent.includes(`Price: ${r.p1}`)); }
+  }
+  assert.equal(rows.filter((r) => r.dataset.text === 'NYAM Low').length, 3);
+});
+ok('B paints every safe full name at unchanged size/color and no UI-overflow name on Canvas', () => {
+  const f = overflowNativeFixture(), ctx = f.paintNative(), placed = f.primitive.textLayout.filter((r) => r.status === 'placed');
+  assert.deepEqual(ctx.text.map((p) => p.text), placed.map((r) => r.text)); assert.equal(ctx.text.length, 11);
+  for (const [i, p] of ctx.text.entries()) {
+    assert.equal(p.font, '10px sans-serif'); assert.equal(p.color, placed[i].color); assert.equal(p.align, placed[i].align);
+    assert.equal(p.baseline, baseline(placed[i].position)); assert.equal(p.maxWidth, undefined);
+    near(p.x, placed[i].x); near(p.y, placed[i].y);
+  }
+  assert.ok(!ctx.text.some((p) => ['16:00', 'PDL', 'NYAM Low'].includes(p.text)));
+  for (const [i, p] of ctx.painted.entries()) {
+    rawInkSeparated(p.ink, overflowNativePanel);
+    for (const other of ctx.painted.slice(0, i)) rawInkSeparated(p.ink, other.ink);
+  }
+});
+ok('native-fixture price lines and full-height real-time vlines are byte-for-byte unchanged by B', () => {
+  const f = overflowNativeFixture();
+  f.items.push({ type: 'line', t1: 1795900200, t2: 1795956900, p1: 58100, p2: 58100, color: '#123456', width: 2, style: 'dashed' });
+  const ctx = f.paintNative(), snapshots = ctx.strokes.filter((s) => s.alpha === 1);
+  for (const item of f.items) if (item.avoidOverlap === true) item.avoidOverlap = false;
+  const legacy = f.paintNative(); assert.deepEqual(snapshots, legacy.strokes); assert.equal(snapshots.length, 4);
+  const horizontal = snapshots.find((s) => s.color === '#123456');
+  assert.deepEqual(horizontal.path, [['M', 25.75, 118.68], ['L', 120.25, 118.68]]); assert.deepEqual(horizontal.dash, [5, 4]);
+  for (const s of snapshots.filter((s) => s.color !== '#123456')) { assert.equal(s.path[0][2], 0); assert.equal(s.path[1][2], 136); assert.deepEqual(s.dash, [1, 3]); }
+});
+ok('safe native-fixture leaders remain nonzero and no painted dashed segment crosses UI or any raw name ink', () => {
+  const f = overflowNativeFixture(), ctx = f.paintNative();
+  const safe = f.primitive.textLayout.filter((r) => r.status === 'placed' && r.leader);
+  assert.ok(safe.some((r) => r.id === 11));
+  for (const r of safe) {
+    const parts = textLeaderSegments(r.leader, [overflowNativePanel]); assert.equal(parts.length, 1);
+    near(parts[0].from.x, r.anchorX); near(parts[0].from.y, r.anchorY); near(parts[0].to.x, r.leader.to.x); near(parts[0].to.y, r.leader.to.y);
+  }
+  let nonzero = 0;
+  for (const s of ctx.strokes.filter((s) => s.alpha === .65 && s.dash.length)) for (let i = 1; i < s.path.length; i++) {
+    if (s.path[i][0] !== 'L') continue;
+    const a = { x: s.path[i - 1][1], y: s.path[i - 1][2] }, b = { x: s.path[i][1], y: s.path[i][2] };
+    if (Math.hypot(b.x - a.x, b.y - a.y) > 0) nonzero++;
+    assert.equal(rawSegmentHitsInk(a, b, { left: 49, right: 123, top: 103, bottom: 133 }), false);
+    for (const p of ctx.painted) assert.equal(rawSegmentHitsInk(a, b, p.ink), false);
+  }
+  assert.ok(nonzero > 0);
+});
+ok('fixed-size badge and final identities are deterministic across repaint without list/scroll churn', () => {
+  const f = overflowNativeFixture(), first = f.paintNative(), snapshot = structuredClone(f.primitive.textLayout), ui = f.primitive.textOverflow;
+  const rows = [...ui.element.children[1].children]; ui.element.children[1].scrollTop = 23;
+  const second = f.paintNative(); assert.deepEqual(f.primitive.textLayout, snapshot); assert.deepEqual(second.text, first.text); assert.deepEqual(second.strokes, first.strokes);
+  assert.deepEqual(ui.bounds, overflowNativePanel); assert.equal(ui.element.children[0].textContent, '+7');
+  rows.forEach((row, i) => assert.equal(ui.element.children[1].children[i], row)); assert.equal(ui.element.children[1].scrollTop, 23);
+});
+ok('no disclosure leaves the original full-pane solver result unchanged, including legitimate no-free-slot overflow', () => {
+  const f = overflowNativeFixture(false); f.paintNative();
+  assert.deepEqual(f.primitive.textLayout, layoutScriptText(overflowNaturalLabels(f), { width: 126, height: 136, obstacles: [] }));
+  assert.equal(f.primitive.textLayout.filter((r) => r.status === 'placed').length, 17);
+  assert.equal(f.primitive.textLayout.filter((r) => r.status === 'overflow').length, 1);
+  assert.ok(!f.primitive.textLayout.some((r) => r.reason?.startsWith('overflow-ui-')));
+});
+ok('restoring enough room removes UI-specific overflow and narrowing restores the exact fixed-panel result', () => {
+  const f = overflowNativeFixture(); f.paintNative(); const snapshot = structuredClone(f.primitive.textLayout);
+  f.state.width = 1000; f.state.height = 600; const ctx = f.paintNative();
+  assert.equal(f.primitive.textOverflow.element, null); assert.equal(f.primitive.textLayout.filter((r) => r.status === 'overflow').length, 0);
+  assert.equal(ctx.text.length, 18); assert.ok(ctx.text.some((p) => p.text === '16:00')); assert.ok(ctx.text.some((p) => p.text === 'PDL'));
+  assert.deepEqual(f.primitive.textLayout, layoutScriptText(overflowNaturalLabels(f), { width: 1000, height: 600, obstacles: [] }));
+  f.state.width = 126; f.state.height = 136; f.paintNative(); assert.deepEqual(f.primitive.textLayout, snapshot);
+});
+function fixedOverflowUiFixture(item, panel) {
+  const f = fixture([item], 200, 140), commits = [];
+  // Isolate a known measured UI rectangle, not a native-paint exemption or a solver substitution.
+  f.primitive.textOverflow.update = (records, options) => { if (!options.preview) commits.push(records); return panel; };
+  return { ...f, commits };
+}
+ok('anchor guard uses exactly the existing 1px protection, without hiding an adjacent normally readable name', () => {
+  const panel = { left: 50, right: 122, top: 50, bottom: 78 };
+  const guarded = fixedOverflowUiFixture(drawText('normal', 60, { t1: 122.5, position: 'right' }), panel); guarded.paint();
+  const r = guarded.primitive.textLayout[0]; assert.equal(r.status, 'overflow'); assert.equal(r.reason, 'overflow-ui-obscures-anchor');
+  assert.equal(r.preferred.x, 128.5); assert.equal(r.p1, 60); assert.equal(r.t1, 122.5); assert.equal(guarded.commits[0][0], r);
+  const safe = fixedOverflowUiFixture(drawText('normal', 60, { t1: 123.01, position: 'right' }), panel), ctx = safe.paint();
+  assert.equal(safe.primitive.textLayout[0].status, 'placed'); assert.equal(safe.primitive.textLayout[0].x, 129.01); assert.equal(ctx.text[0].text, 'normal');
+});
+ok('a displaced zero-length leader with its true anchor inside its own native name is not unnecessarily hidden', () => {
+  const f = fixedOverflowUiFixture(drawText('own', 60, { t1: 100, align: 'center', position: 'right' }), { left: 107, right: 179, top: 50, bottom: 78 });
+  const ctx = f.paint(), r = f.primitive.textLayout[0]; assert.equal(r.status, 'placed'); assert.ok(Math.abs(r.dx) > 3);
+  assert.deepEqual(r.leader, { from: { x: 100, y: 60 }, to: { x: 100, y: 60 } }); assert.equal(ctx.text[0].text, 'own');
+  assert.ok(r.anchorX >= ctx.text[0].bounds.left && r.anchorX <= ctx.text[0].bounds.right);
+  assert.ok(r.anchorY >= ctx.text[0].bounds.top && r.anchorY <= ctx.text[0].bounds.bottom);
+});
+ok('every independently free native-metric leader interval still has an actual nonzero recorded dashed segment', () => {
+  const f = overflowNativeFixture(), ctx = f.paintNative();
+  // Derive obstacles from raw fill metrics/advance, not layout bounds, diagnostics or the DOM UI.
+  const ink = ctx.painted.map((p, i) => {
+    const align = ctx.text[i].align, start = p.x + (align === 'center' ? -p.advance / 2 : align === 'right' ? -p.advance : 0);
+    return { ...p.ink, left: Math.min(p.ink.left, start), right: Math.max(p.ink.right, start + p.advance) };
+  });
+  for (const r of f.primitive.textLayout.filter((p) => p.status === 'placed' && p.leader)) {
+    const a = r.leader.from, b = r.leader.to, dx = b.x - a.x, dy = b.y - a.y;
+    if (dx === 0 && dy === 0) {
+      assert.ok(ink.some((p) => a.x >= p.left && a.x <= p.right && a.y >= p.top && a.y <= p.bottom)); continue;
+    }
+    const cuts = [];
+    for (const p of ink) {
+      let lo = 0, hi = 1;
+      for (const [v, d, min, max] of [[a.x, dx, p.left - 1, p.right + 1], [a.y, dy, p.top - 1, p.bottom + 1]]) {
+        if (d === 0) { if (v < min || v > max) { hi = -1; break; } }
+        else { const ts = [(min - v) / d, (max - v) / d].sort((x, y) => x - y); lo = Math.max(lo, ts[0]); hi = Math.min(hi, ts[1]); }
+      }
+      if (hi >= lo) cuts.push([lo, hi]);
+    }
+    const offer = (lo, hi) => {
+      if (hi - lo <= 1e-7) return;
+      const t = (lo + hi) / 2, point = { x: a.x + dx * t, y: a.y + dy * t };
+      assert.ok(ctx.strokes.some((s) => s.color === r.color && s.width === 1 && s.alpha === .65 && JSON.stringify(s.dash) === '[2,3]' &&
+        s.path.some((end, i) => {
+          if (end[0] !== 'L' || !i) return false;
+          const start = s.path[i - 1], sx = end[1] - start[1], sy = end[2] - start[2], length = Math.hypot(sx, sy);
+          if (!length) return false;
+          const u = ((point.x - start[1]) * sx + (point.y - start[2]) * sy) / (length * length);
+          return u >= -1e-7 && u <= 1 + 1e-7 && Math.abs((point.x - start[1]) * sy - (point.y - start[2]) * sx) / length <= 1e-7;
+        })), `missing real dashed segment for ${r.id} ${r.text} on independent free interval ${lo}..${hi}`);
+    };
+    let at = 0;
+    for (const [lo, hi] of cuts.sort((x, y) => x[0] - y[0])) { offer(at, lo); at = Math.max(at, hi); }
+    offer(at, 1);
+  }
+});
+console.log(`\n${count} script text layout checks passed (including fixed overflow-UI regressions)`);

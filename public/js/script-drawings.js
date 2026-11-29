@@ -4,6 +4,22 @@ import { layoutScriptText, measureTextBounds, textLeaderSegments, intersectsText
 import { ScriptTextOverflow } from './script-text-overflow.js';
 
 const isLayoutLabel = (item) => item.avoidOverlap === true && (item.type === 'text' || (item.type === 'vline' && !!item.text));
+const samePoint = (a, b) => a.x === b.x && a.y === b.y;
+
+function overflowUiReason(item, panel) {
+  const anchor = { left: item.anchorX, right: item.anchorX, top: item.anchorY, bottom: item.anchorY };
+  if (intersectsText(anchor, panel, 1)) return 'overflow-ui-obscures-anchor';
+  if (!item.leader || samePoint(item.leader.from, item.leader.to)) return null;
+  // Reuse the existing pad/epsilon and normalized endpoints, rather than a second slab test.
+  // A tangent may split the path without removing any interval: continuity, not part count, matters.
+  const whole = textLeaderSegments(item.leader, [])[0];
+  let end = whole.from;
+  for (const part of textLeaderSegments(item.leader, [panel])) {
+    if (!samePoint(end, part.from)) return 'overflow-ui-obscures-leader';
+    end = part.to;
+  }
+  return samePoint(end, whole.to) ? null : 'overflow-ui-obscures-leader';
+}
 
 export class ScriptDrawings {
   constructor(getData, getTheme = () => ({})) {
@@ -131,7 +147,17 @@ export class ScriptDrawings {
     if (panel) {
       obstacles.push({ ...panel, kind: 'overflow' });
       result = layoutScriptText(labels, { width, height, obstacles });
-      // Reserving the disclosure may move more names into the list; do not lose those identities.
+      const natural = new Map(labels.map((item) => [item.id, item]));
+      result = result.map((item) => {
+        if (item.status !== 'placed') return item;
+        const reason = overflowUiReason(item, panel);
+        if (!reason) return item;
+        // A text slot is not a readable association if this UI hides its true endpoint or route.
+        // Retain natural measurements/identity only, never stale final paint coordinates or leaders.
+        const { x, y, bounds, ...identity } = natural.get(item.id);
+        return { ...identity, status: 'overflow', reason, preferred: { x, y, bounds } };
+      });
+      // Commit the complete final list once. Fixed disclosure geometry is independent of its count.
       this.textOverflow.update(result.filter((item) => item.status === 'overflow'), { chart: this.chart, series: this.series, width, height, theme, obstacles: obstacles.slice(0, -1) });
     }
     this.textLayout = result;
