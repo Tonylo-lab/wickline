@@ -23,7 +23,8 @@ export function cleanDrawing(v, n, color) {
   if (type === 'text') {
     if (!price(v.p1) || !text(v.text)) return null;
     return { ...base, p1: v.p1, text: text(v.text), fontSize: bounded(v.fontSize, 8, 24, 10),
-      position: pick(v.position, ['right', 'below', 'above'], 'right'), align: pick(v.align, ['left', 'right', 'center'], 'left') };
+      position: pick(v.position, ['right', 'below', 'above'], 'right'), align: pick(v.align, ['left', 'right', 'center'], 'left'),
+      ...(v.avoidOverlap === true ? { avoidOverlap: true } : {}) };
   }
   const stroke = { width: bounded(v.width, 1, 4, 1), style: pick(v.style, styles, 'solid') };
   if (type === 'vline') return { ...base, ...stroke, text: text(v.text) };

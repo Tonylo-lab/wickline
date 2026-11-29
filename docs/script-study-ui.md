@@ -33,6 +33,26 @@ There are at most 512 geometry objects and one table per run. A table has at mos
 
 Geometry-only overlays attach directly to the main price series. Boxes draw below candles; lines/text/table above them. They reproject through the real chart time/price transforms on every repaint, are clipped to the pane, and add **no series, OHLC points, price-axis labels or autoscale provider**. Text whose anchor leaves the visible pane is skipped rather than pinned to an edge. Hidden entries, rebuilds, errors, symbol/timeframe resets and removal clear or hide their geometry. Without an overlay or a first plot, a pane-only drawing script has no series to attach to.
 
+## Opt-in text collision avoidance
+
+```js
+// Labels at equal or nearly equal prices keep their identity and real price/time anchors.
+draw.text(lastIndex, pdl, {text:'PDL', fontSize:10, position:'below', avoidOverlap:true});
+draw.text(lastIndex, nyamLow, {text:'NYAM Low', fontSize:10, position:'below', avoidOverlap:true});
+```
+
+Only boolean `avoidOverlap:true` opts in, and only on `draw.text`. Omission, `false`, strings and numbers retain the exact legacy drawing shape/coordinates. The worker and page independently enforce this rule. Existing text/font defaults, settings, markers, lines, boxes and tables do not change.
+
+On each repaint the renderer measures the **actual current Canvas font, alignment and baseline**, including signed ink overhangs, and reserves both ink and advance bounds with at least 2 CSS px between labels/obstacles. It tries the original row horizontally first, then nearby rows on the same price-line side, before expanding the search across the pane. The 96px local preference is **not a displacement cap**. `below` never shifts above its original baseline/price line; `above` never shifts below it; `right` can use either direction. Input order deterministically breaks ties. No text is shrunk, truncated, replaced, merged, recolored or rounded.
+
+Displaced names have thin dashed, same-color leaders to the **unchanged real anchor** and an anchor tick where it does not cover text. Leader segments skip other text/table areas instead of overprinting names. This screen-only layout is recomputed for pan, zoom, resize, price-scale and theme changes. It adds no data/series/axes/autoscale and never extends/moves the actual high/low lines, boxes, prices or times. Off-screen real anchors still skip entirely, never pin to edges or enter the overflow list.
+
+Obstacles are other opted-in names, legacy text, vertical-line timestamps and complete table rectangles **in the same script primitive**; obstacles are collected before placement, regardless of drawing order. Other scripts/primitives, chart legends, candles and arbitrary chart decorations are not globally rearranged. Legacy text itself never moves, even if legacy labels already overlap each other.
+
+If the deterministic full-pane/same-side free-slot search still cannot place a name, it reports explicit `overflow` and **does not paint colliding text**. A native `+N` disclosure retains every overflow item's complete name, original price/time and original color swatch/code, with a keyboard-accessible scrolling list. Expanding it reserves its entire region and re-lays out the opted-in names. In the exceptional case that even the disclosure cannot fit among immutable obstacles, it uses the existing legend's normal document flow, without changing chart dimensions/scales. Hiding/detaching the primitive, clearing results or restoring sufficient space removes the disclosure. This is an auditable density fallback, not a claim of optimal rectangle packing or successful on-canvas placement.
+
+For renderer diagnostics, `ScriptDrawings.textLayout` retains every opted-in item with its original `id` (drawing-array index), name/color/price/time, true `anchorX`/`anchorY`, and `status: 'placed' | 'overflow' | 'offscreen'`. Placed entries include final fill point `x`/`y`, `dx`/`dy`, measured `bounds` and optional `leader: {from,to}`; overflow entries include a `reason` and retain their original measurements as `preferred`, with **no final `x`/`y`/`bounds`**, and must not be painted. `textObstacles` exposes the reserved rectangles. `textOverflow.element/bounds/mode` identify the owning disclosure and `pane`, `legend-flow` or `unavailable` mounting (the latter is for non-DOM hosts). The native elements use `data-script-text-overflow`, `data-script-text-overflow-summary`, `data-script-text-overflow-list` and per-item `data-script-text-index`; identities are plain `textContent`, not HTML. These per-frame audit records are not script input/settings state.
+
 ## Local notices
 
 `notify(key,text)` requests a local in-app toast only (not an OS, network or trading alert). At most 20 notices per run; keys 80 characters and messages 200. Use stable unique event keys and emit only events on the current last bar. The host suppresses the first result, configuration/source/symbol/timeframe/history/restart changes, replay and hidden entries; repeated bar/key pairs are deduplicated with bounded memory. `ctx.noPlots` runs suppress geometry and notices. No browser permission is requested.
