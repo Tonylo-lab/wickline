@@ -3,6 +3,8 @@
 import { layoutScriptText, measureTextBounds, textLeaderSegments, intersectsText } from './script-text-layout.js';
 import { ScriptTextOverflow } from './script-text-overflow.js';
 
+const isLayoutLabel = (item) => item.avoidOverlap === true && (item.type === 'text' || (item.type === 'vline' && !!item.text));
+
 export class ScriptDrawings {
   constructor(getData, getTheme = () => ({})) {
     this.getData = getData;
@@ -61,7 +63,7 @@ export class ScriptDrawings {
           ctx.lineWidth = item.width;
           ctx.setLineDash(this.dash(item.style));
           ctx.beginPath(); ctx.moveTo(x1, 0); ctx.lineTo(x1, height); ctx.stroke();
-          if (item.text && x1 >= 0 && x1 < width) {
+          if (item.text && item.avoidOverlap !== true && x1 >= 0 && x1 < width) {
             ctx.font = '10px sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
             ctx.fillText(item.text, x1 + 4, height - 5);
           }
@@ -93,7 +95,7 @@ export class ScriptDrawings {
   }
 
   prepareTextLayout(ctx, items, ts, width, height, theme) {
-    if (!items.some((item) => item.type === 'text' && item.avoidOverlap === true)) { this.clearTextLayout(); return []; }
+    if (!items.some(isLayoutLabel)) { this.clearTextLayout(); return []; }
     const labels = [], obstacles = [];
     ctx.save();
     items.forEach((item, id) => {
@@ -104,10 +106,12 @@ export class ScriptDrawings {
       }
       if (item.type !== 'text' && !(item.type === 'vline' && item.text)) return;
       const anchorX = ts.timeToCoordinate(item.t1);
-      const anchorY = item.type === 'vline' ? 0 : this.series.priceToCoordinate(item.p1);
+      // A caption has a real time-line footer, NOT a price. Keep its legacy fill origin below.
+      const anchorY = item.type === 'vline' ? height - 1 : this.series.priceToCoordinate(item.p1);
+      const label = item.type === 'vline' ? { ...item, fontSize: 10, align: 'left', position: 'above' } : item;
       const visible = Number.isFinite(anchorX) && Number.isFinite(anchorY) && anchorX >= 0 && anchorX < width && anchorY >= 0 && anchorY < height;
       if (!visible) {
-        if (item.avoidOverlap === true) labels.push({ ...item, id, anchorX, anchorY, bounds: null });
+        if (isLayoutLabel(item)) labels.push({ ...label, id, anchorX, anchorY, bounds: null });
         return;
       }
       const x = anchorX + (item.type === 'vline' ? 4 : item.align === 'right' ? -6 : item.align === 'center' ? 0 : 6);
@@ -117,7 +121,7 @@ export class ScriptDrawings {
       ctx.textAlign = item.type === 'vline' ? 'left' : item.align;
       ctx.textBaseline = item.type === 'vline' ? 'bottom' : this.textBaseline(item.position);
       const bounds = measureTextBounds(ctx, item.text, x, y, size);
-      if (item.type === 'text' && item.avoidOverlap === true) labels.push({ ...item, id, anchorX, anchorY, x, y, bounds });
+      if (isLayoutLabel(item)) labels.push({ ...label, id, anchorX, anchorY, x, y, bounds });
       else obstacles.push({ ...bounds, kind: item.type, id });
     });
     ctx.restore();

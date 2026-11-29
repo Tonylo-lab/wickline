@@ -531,4 +531,206 @@ ok('narrow ink-aware tables retain pane bounds and nonoverlapping cell clips wit
     assert.ok(ctx.text.every((p) => p.font === '10px sans-serif' && p.maxWidth === undefined && p.color === item.color));
   }
 });
+// Frozen Chromium footer-caption metrics from source-COSUHN/resize-collision-diagnostic.json.
+// Native 1360x860 window: the actual pane is 932x756 CSS px with a (48,48) global offset.
+const nativeFooterMetric = { width: 24.979949951171875, actualBoundingBoxLeft: 0,
+  actualBoundingBoxRight: 25.429962158203125, actualBoundingBoxAscent: 9.203125, actualBoundingBoxDescent: -0.203125 };
+const nativeFooterMetrics = { '12:00': nativeFooterMetric, '09:30': nativeFooterMetric };
+const footerItem = (text = '09:30', t1 = 100, options = {}) => ({ type: 'vline', text, t1, width: 2, style: 'dotted', color: '#008000', avoidOverlap: true, ...options });
+const frozenFooters = () => [footerItem('12:00', 751.5396317053643, { color: '#ffa500' }), footerItem('09:30', 729.1537229783827)];
+function paintFooters(f, ctx = new TableInkContext(nativeFooterMetrics), layer = 'top') {
+  const { width, height } = f.state;
+  if (f.elements) f.elements.host.rect = f.elements.pane.rect = { left: 100, top: 80, width, height };
+  f.primitive.draw({ useMediaCoordinateSpace: (fn) => fn({ context: ctx, mediaSize: { width, height } }) }, layer);
+  assert.equal(ctx.stack.length, 0); assert.equal(ctx.clipStack.length, 0); assert.equal(ctx.clipBounds, null); return ctx;
+}
+function rawInkSeparated(a, b, gap = 2) {
+  // Independent from production bounds/intersectsText; these rectangles come from raw Canvas metrics.
+  assert.ok(a.right + gap <= b.left + 1e-7 || b.right + gap <= a.left + 1e-7 ||
+    a.bottom + gap <= b.top + 1e-7 || b.bottom + gap <= a.top + 1e-7, `raw ink needs ${gap}px gap: ${JSON.stringify({ a, b })}`);
+}
+ok('frozen native 09:30/12:00 bottom-baseline collision is resolved by explicit caption opt-in alone', () => {
+  const items = frozenFooters(), legacy = paintFooters(fixture(items.map(({ avoidOverlap, ...v }) => v), 932, 756));
+  near(items[0].t1 - items[1].t1, 22.3859087269816);
+  near(legacy.painted[1].ink.right - legacy.painted[0].ink.left, 3.0440534312215); // The genuine pre-fix failure.
+  const f = fixture(items, 932, 756), ctx = paintFooters(f);
+  assert.equal(ctx.painted.length, 2); rawInkSeparated(ctx.painted[0].ink, ctx.painted[1].ink);
+  assert.equal(f.primitive.textLayout.length, 2); assert.ok(f.primitive.textLayout.every((p) => p.type === 'vline' && p.status === 'placed'));
+  assert.ok(ctx.text.every((p) => p.font === '10px sans-serif' && p.align === 'left' && p.baseline === 'bottom' && p.maxWidth === undefined));
+  disjoint(f.primitive.textLayout, 932, 756);
+});
+ok('vline cleaner admits strict true only for a bounded nonempty caption and preserves the full legacy shape', () => {
+  const base = { type: 'vline', i1: 2, text: '09:30', color: '#008000', width: 2, style: 'dotted', p1: 999, fontSize: 24, align: 'right', bounds: {} };
+  const plain = { type: 'vline', i1: 2, color: '#008000', width: 2, style: 'dotted', text: '09:30' };
+  for (const avoidOverlap of [undefined, false, null, 0, 1, 'true', [], {}]) assert.deepEqual(cleanDrawing({ ...base, avoidOverlap }, 4, safeColor), plain);
+  assert.deepEqual(cleanDrawing({ ...base, avoidOverlap: true }, 4, safeColor), { ...plain, avoidOverlap: true });
+  for (const text of ['', null, undefined, [], {}]) {
+    const cleaned = cleanDrawing({ ...base, text, avoidOverlap: true }, 4, safeColor);
+    assert.equal(cleaned.text, ''); assert.equal('avoidOverlap' in cleaned, false); assert.equal('p1' in cleaned, false);
+  }
+  assert.equal(cleanDrawing({ ...base, text: 0, avoidOverlap: true }, 4, safeColor).avoidOverlap, true);
+  const bounded = cleanDrawing({ ...base, text: 'x'.repeat(100), avoidOverlap: true }, 4, safeColor);
+  assert.equal(bounded.text, 'x'.repeat(40)); assert.equal(bounded.avoidOverlap, true);
+});
+ok('worker, draw API and hostile page boundary preserve only explicit caption opt-in and never a fake price', () => {
+  const code = `draw.vline(3,{text:'09:30',avoidOverlap:true,p1:999,fontSize:24}); draw.vline(2,{text:'12:00',avoidOverlap:'true'}); draw.vline(1,{text:'',avoidOverlap:true});`;
+  const r = run(code); assert.equal(r.ok, true, r.error);
+  const page = sanitizeResult(r.result, { bars: 4 }); assert.deepEqual(page.drawings, r.result.drawings);
+  assert.equal(page.drawings[0].avoidOverlap, true); assert.equal(page.drawings[0].i1, 3);
+  for (const item of page.drawings) { assert.equal('p1' in item, false); assert.equal('fontSize' in item, false); }
+  for (const item of page.drawings.slice(1)) assert.equal('avoidOverlap' in item, false);
+  for (const avoidOverlap of [undefined, false, 'true', 1, {}]) {
+    const forged = sanitizeResult({ ...r.result, drawings: [{ ...r.result.drawings[0], avoidOverlap, p1: 999 }] }, { bars: 4 }).drawings[0];
+    assert.equal('avoidOverlap' in forged, false); assert.equal('p1' in forged, false);
+  }
+  const items = []; createDrawingApi(4, items, safeColor).vline(3, { text: '09:30', avoidOverlap: true });
+  assert.equal(items[0].avoidOverlap, true); assert.equal('p1' in items[0], false);
+  const suppressed = run(code, { noPlots: true }); assert.equal(suppressed.ok, true); assert.deepEqual(suppressed.result.drawings, []);
+});
+ok('omitted, false and nonboolean caption flags leave every legacy fill and vertical stroke exactly unchanged', () => {
+  const control = paintFooters(fixture(frozenFooters().map(({ avoidOverlap, ...v }) => v), 932, 756));
+  for (const avoidOverlap of [undefined, false, null, 0, 1, 'true', {}]) {
+    const f = fixture(frozenFooters().map((v) => ({ ...v, avoidOverlap })), 932, 756);
+    f.series.priceToCoordinate = () => { throw new Error('a vline has no price coordinate'); };
+    const ctx = paintFooters(f); assert.deepEqual(ctx.text, control.text); assert.deepEqual(ctx.strokes, control.strokes);
+    assert.deepEqual(f.primitive.textLayout, []); assert.equal(f.primitive.textOverflow.element, null);
+  }
+  assert.deepEqual(control.text.map(({ x, y, font, align, baseline }) => ({ x, y, font, align, baseline })),
+    [{ x: 755.5396317053643, y: 751, font: '10px sans-serif', align: 'left', baseline: 'bottom' },
+      { x: 733.1537229783827, y: 751, font: '10px sans-serif', align: 'left', baseline: 'bottom' }]);
+});
+ok('an isolated opted footer retains its exact old fill with a real time/footer anchor and no price', () => {
+  const item = footerItem('09:30', 100), f = fixture([item]);
+  f.series.priceToCoordinate = () => { throw new Error('caption layout must not invent a price'); };
+  const ctx = new TableInkContext(nativeFooterMetrics); Object.assign(ctx, { font: '24px serif', textAlign: 'right', textBaseline: 'top' });
+  paintFooters(f, ctx); const plain = paintFooters(fixture([{ ...item, avoidOverlap: undefined }]));
+  assert.deepEqual(ctx.text, plain.text); assert.deepEqual(ctx.strokes, plain.strokes);
+  const [record] = f.primitive.textLayout;
+  assert.equal(record.type, 'vline'); assert.equal(record.t1, 100); assert.equal(record.anchorX, 100); assert.equal(record.anchorY, 319);
+  assert.equal(record.x, 104); assert.equal(record.y, 315); assert.equal(record.dx, 0); assert.equal(record.dy, 0); assert.equal(record.leader, null);
+  assert.equal(record.fontSize, 10); assert.equal(record.align, 'left'); assert.equal(record.position, 'above'); assert.equal('p1' in record, false);
+  assert.ok(ctx.measures.every((p) => p.font === '10px sans-serif' && p.align === 'left' && p.baseline === 'bottom'));
+  assert.equal(ctx.font, '24px serif'); assert.equal(ctx.textAlign, 'right'); assert.equal(ctx.textBaseline, 'top');
+});
+ok('caption placement never skips, shifts or restyles its original full-height vertical lines', () => {
+  const items = frozenFooters(), snapshot = structuredClone(items), f = fixture(items, 932, 756), ctx = paintFooters(f);
+  const legacy = paintFooters(fixture(items.map(({ avoidOverlap, ...v }) => v), 932, 756));
+  assert.deepEqual(ctx.strokes.filter((s) => s.alpha === 1), legacy.strokes); assert.deepEqual(items, snapshot);
+  for (const [i, line] of legacy.strokes.entries()) {
+    assert.deepEqual(line.path, [['M', items[i].t1, 0], ['L', items[i].t1, 756]]);
+    assert.equal(line.color, items[i].color); assert.equal(line.width, 2); assert.deepEqual(line.dash, [1, 3]);
+  }
+  assert.equal('autoscaleInfo' in f.primitive, false); assert.equal('priceAxisViews' in f.primitive, false);
+});
+ok('opted captions and price text share one layout while later legacy captions and tables stay fixed obstacles', () => {
+  const table = tableItem([['Stats', 'Range'], ['Last', '9.99']], { position: 'bottomRight' });
+  const items = [footerItem('09:30', 60), drawText('PDL', 150, { t1: 60, position: 'above' }), footerItem('12:00', 60, { avoidOverlap: undefined }), table];
+  const f = fixture(items, 240, 160), ctx = paintFooters(f), p = f.primitive;
+  assert.deepEqual(p.textLayout.map((r) => [r.id, r.type]), [[0, 'vline'], [1, 'text']]);
+  assert.deepEqual(p.textObstacles.map((r) => r.kind), ['vline', 'table']);
+  const legacy = ctx.text.find((r) => r.text === '12:00'); assert.equal(legacy.x, 64); assert.equal(legacy.y, 155); assert.equal(legacy.baseline, 'bottom');
+  assert.ok(p.textLayout.every((r) => r.status === 'placed')); disjoint(p.textLayout, 240, 160, p.textObstacles);
+  for (const painted of ctx.painted.filter((r) => r.text === '09:30' || r.text === 'PDL')) {
+    for (const other of ctx.painted.filter((r) => r !== painted)) rawInkSeparated(painted.ink, other.ink);
+    rawInkSeparated(painted.ink, p.textObstacles.find((r) => r.kind === 'table'));
+  }
+});
+ok('offscreen and missing time anchors skip captions without changing finite offscreen vline strokes', () => {
+  const items = [-1, 0, 159, 160, null, Infinity].map((t1, i) => footerItem(`time ${i}`, t1));
+  const f = fixture(items, 160, 80, true), ctx = paintFooters(f), records = f.primitive.textLayout;
+  assert.deepEqual(records.map((r) => r.status), ['offscreen', 'placed', 'placed', 'offscreen', 'offscreen', 'offscreen']);
+  assert.deepEqual(ctx.text.map((r) => r.text), ['time 1', 'time 2']); assert.equal(f.primitive.textOverflow.element, null);
+  for (const r of records.filter((r) => r.status === 'offscreen')) {
+    assert.equal('x' in r, false); assert.equal('y' in r, false); assert.equal('bounds' in r, false); assert.equal('p1' in r, false);
+  }
+  const plain = paintFooters(fixture(items.map(({ avoidOverlap, ...v }) => v), 160, 80));
+  assert.deepEqual(ctx.strokes.filter((s) => s.alpha === 1), plain.strokes); assert.equal(plain.strokes.length, 4);
+  const empty = fixture([footerItem('', 40)], 160, 80, true), noCaption = paintFooters(empty);
+  assert.deepEqual(empty.primitive.textLayout, []); assert.deepEqual(noCaption.text, []); assert.equal(noCaption.strokes.length, 1);
+});
+ok('footer-only pan, zoom, resize and theme repaint remeasure time/footer anchors independently of the price scale', () => {
+  const items = [footerItem('09:30', 100), footerItem('12:00', 110)], f = fixture(items, 240, 160);
+  f.series.priceToCoordinate = () => { throw new Error('price scale must not affect captions'); }; paintFooters(f);
+  Object.assign(f.state, { xScale: .5, xShift: 20, yScale: 99, yShift: -900, width: 120, height: 80, theme: { bg: '#fff', text: '#222' } });
+  const ctx = paintFooters(f); assert.ok(ctx.measures.length >= 2);
+  for (const [i, r] of f.primitive.textLayout.entries()) {
+    assert.equal(r.anchorX, items[i].t1 * .5 + 20); assert.equal(r.anchorY, 79); assert.equal(r.status, 'placed');
+    assert.equal(r.y, 75); assert.equal(ctx.text[i].color, items[i].color);
+  }
+  disjoint(f.primitive.textLayout, 120, 80); rawInkSeparated(ctx.painted[0].ink, ctx.painted[1].ink);
+  const snapshot = structuredClone(f.primitive.textLayout); paintFooters(f); assert.deepEqual(f.primitive.textLayout, snapshot);
+});
+ok('narrow footer captions expand upward beyond 96px without losing time anchors or shrinking native glyphs', () => {
+  const items = Array.from({ length: 15 }, (_, i) => footerItem(i % 2 ? '09:30' : '12:00', 15));
+  const f = fixture(items, 30, 200), ctx = paintFooters(f), records = f.primitive.textLayout;
+  assert.equal(ctx.text.length, 15); assert.ok(records.every((r) => r.status === 'placed' && r.anchorX === 15 && r.anchorY === 199));
+  assert.ok(records.some((r) => r.dy < -96)); assert.ok(ctx.text.every((r) => r.font === '10px sans-serif' && r.maxWidth === undefined));
+  disjoint(records, 30, 200);
+  for (const [i, r] of ctx.painted.entries()) {
+    assert.ok(r.ink.left >= -1e-7 && r.ink.right <= 30 + 1e-7 && r.ink.top >= 0 && r.ink.bottom < 199);
+    for (const other of ctx.painted.slice(0, i)) rawInkSeparated(r.ink, other.ink);
+  }
+});
+function rawSegmentHitsInk(a, b, ink) {
+  let lo = 0, hi = 1;
+  for (const [p, d, min, max] of [[a.x, b.x - a.x, ink.left, ink.right], [a.y, b.y - a.y, ink.top, ink.bottom]]) {
+    if (Math.abs(d) < 1e-10) { if (p <= min || p >= max) return false; }
+    else { const ts = [(min - p) / d, (max - p) / d].sort((x, y) => x - y); lo = Math.max(lo, ts[0]); hi = Math.min(hi, ts[1]); }
+  }
+  return hi - lo > 1e-9;
+}
+ok('displaced caption leaders originate at the actual footer and thin paint segments never cross any raw caption ink', () => {
+  const f = fixture(frozenFooters(), 932, 756), ctx = paintFooters(f), moved = f.primitive.textLayout.find((r) => r.leader);
+  assert.ok(moved); assert.deepEqual(moved.leader.from, { x: moved.t1, y: 755 });
+  const leaders = ctx.strokes.filter((s) => s.alpha === .65); assert.ok(leaders.some((s) => s.path.length >= 2));
+  for (const stroke of leaders) {
+    assert.equal(stroke.width, 1); assert.equal(stroke.color, moved.color);
+    let start;
+    for (const [cmd, x, y] of stroke.path) {
+      if (cmd === 'M') start = { x, y };
+      else if (cmd === 'L') { for (const r of ctx.painted) assert.equal(rawSegmentHitsInk(start, { x, y }, r.ink), false); start = { x, y }; }
+    }
+  }
+});
+ok('footer-only density retains every full caption/time/type/color in accessible overflow without a fake price', () => {
+  const items = Array.from({ length: 80 }, (_, i) => footerItem(i % 4 ? `09:30 <b>session ${i}</b>` : '09:30', 60 + i / 100));
+  const f = fixture(items, 160, 80, true), ctx = paintFooters(f), p = f.primitive;
+  const over = p.textLayout.filter((r) => r.status === 'overflow'), placed = p.textLayout.filter((r) => r.status === 'placed');
+  assert.ok(over.length > 0 && placed.length > 0); assert.equal(p.textLayout.length, items.length); assert.equal(ctx.text.length, placed.length);
+  assert.equal(ctx.strokes.filter((s) => s.alpha === 1).length, items.length); disjoint(p.textLayout, 160, 80, p.textObstacles);
+  const panel = p.textOverflow.element, list = panel.children[1]; assert.equal(list.children.length, over.length); assert.equal(list.attributes.tabindex, '0');
+  for (const [i, r] of over.entries()) {
+    const row = list.children[i]; assert.equal(r.type, 'vline'); assert.equal('p1' in r, false); assert.equal(r.anchorY, 79);
+    for (const key of ['x', 'y', 'bounds']) assert.equal(key in r, false);
+    near(r.preferred.x, r.anchorX + 4); near(r.preferred.y, 75);
+    assert.equal(row.dataset.scriptTextIndex, String(r.id)); assert.equal(row.dataset.type, 'vline'); assert.equal(row.dataset.time, String(r.t1));
+    assert.equal(row.dataset.text, r.text); assert.equal(row.children[1].textContent, r.text); assert.equal(row.dataset.color, r.color);
+    assert.equal('price' in row.dataset, false); assert.doesNotMatch(row.textContent, /Price:|undefined|NaN/); assert.match(row.children[2].textContent, /Vertical-line caption/);
+  }
+  panel.open = true; paintFooters(f); const rows = [...list.children]; list.scrollTop = 20; paintFooters(f);
+  assert.deepEqual(list.children, rows); assert.equal(list.scrollTop, 20);
+  p.setHidden(true); assert.equal(p.textOverflow.element, null); assert.deepEqual(p.textLayout, []);
+  items.splice(3); f.state.width = 640; f.state.height = 320; p.setHidden(false); paintFooters(f);
+  assert.equal(p.textOverflow.element, null); assert.ok(p.textLayout.every((r) => r.status === 'placed'));
+});
+ok('mixed price/caption overflow preserves actual prices only on price text and preserves all original times', () => {
+  const items = Array.from({ length: 120 }, (_, i) => i % 2 ? footerItem(`09:30 #${i}`, 60) : drawText(`PDL #${i}`, 30.123456789, { t1: 60 }));
+  const f = fixture(items, 120, 90, true); paintFooters(f); const p = f.primitive, over = p.textLayout.filter((r) => r.status === 'overflow');
+  assert.ok(over.some((r) => r.type === 'vline')); assert.ok(over.some((r) => r.type === 'text'));
+  const rows = p.textOverflow.element.children[1].children; assert.equal(rows.length, over.length);
+  for (const [i, r] of over.entries()) {
+    const row = rows[i]; assert.equal(row.dataset.type, r.type); assert.equal(row.dataset.time, '60'); assert.equal(row.dataset.text, items[r.id].text);
+    if (r.type === 'vline') { assert.equal('p1' in r, false); assert.equal('price' in row.dataset, false); assert.doesNotMatch(row.textContent, /Price:|undefined|NaN/); }
+    else { assert.equal(r.p1, 30.123456789); assert.equal(row.dataset.price, '30.123456789'); assert.match(row.children[2].textContent, /Price: 30\.123456789/); }
+  }
+});
+ok('overflow row identity includes drawing type and cannot reuse a stale price row for a caption', () => {
+  const f = fixture([], 160, 80, true), panel = f.primitive.textOverflow;
+  const options = { chart: f.chart, series: f.series, width: 160, height: 80, theme: {}, obstacles: [] };
+  const record = { id: 0, type: 'text', text: 'same name', p1: 123, t1: 1700000000, color: '#008000', reason: 'no-free-slot' };
+  panel.update([record], options); const list = panel.element.children[1], old = list.children[0]; assert.equal(old.dataset.price, '123');
+  // Even if a direct caller supplies a stale p1, type owns the description; no invented price.
+  panel.update([{ ...record, type: 'vline' }], options); const row = list.children[0]; assert.notEqual(row, old);
+  assert.equal(row.dataset.type, 'vline'); assert.equal(row.dataset.time, '1700000000'); assert.equal('price' in row.dataset, false); assert.doesNotMatch(row.textContent, /Price:|undefined|NaN/);
+});
 console.log(`\n${count} script text layout checks passed`);

@@ -1,6 +1,7 @@
 // Exceptional density fallback, owned by one ScriptDrawings primitive. Canvas overflow records
 // are never painted on top of other names. A native <details> retains every complete name, real
-// price/time and original colour, without HTML interpolation or changing script settings.
+// time and original colour (plus real prices for price-anchored text), without HTML interpolation
+// or changing script settings. Vertical-line captions have no price.
 import { layoutScriptText } from './script-text-layout.js';
 
 function panelSlot(width, height, w, h, obstacles) {
@@ -46,16 +47,20 @@ export class ScriptTextOverflow {
       summary.textContent = `+${records.length}`;
       summary.setAttribute('aria-label', caption); summary.title = caption;
     }
-    const signature = JSON.stringify(records.map(({ id, text, p1, t1, color, reason }) => [id, text, p1, t1, color, reason]));
+    const signature = JSON.stringify(records.map(({ id, type, text, p1, t1, color, reason }) => [id, type, text, p1, t1, color, reason]));
     if (!preview && signature !== this.signature) {
       const rows = records.map((item) => {
         const row = doc.createElement('div'); row.dataset.scriptTextIndex = String(item.id); row.setAttribute('role', 'listitem');
-        row.dataset.text = item.text; row.dataset.price = String(item.p1); row.dataset.time = String(item.t1); row.dataset.color = item.color;
+        row.dataset.type = item.type; row.dataset.text = item.text;
+        if (item.type !== 'vline') row.dataset.price = String(item.p1);
+        row.dataset.time = String(item.t1); row.dataset.color = item.color;
         Object.assign(row.style, { padding: '4px 0', overflowWrap: 'anywhere', whiteSpace: 'normal', lineHeight: '16px' });
         const swatch = doc.createElement('span'); swatch.setAttribute('aria-hidden', 'true');
         Object.assign(swatch.style, { display: 'inline-block', width: '8px', height: '8px', marginRight: '4px', background: item.color, border: '1px solid currentColor' });
         const name = doc.createElement('span'); name.dataset.scriptTextName = ''; name.textContent = item.text;
-        const value = doc.createElement('div'); value.textContent = `Price: ${item.p1} · Time: ${item.t1} · Color: ${item.color}`;
+        const value = doc.createElement('div'); value.textContent = item.type === 'vline'
+          ? `Vertical-line caption · Time: ${item.t1} · Color: ${item.color}`
+          : `Price: ${item.p1} · Time: ${item.t1} · Color: ${item.color}`;
         row.append(swatch, name, value); return row;
       });
       list.replaceChildren(...rows); this.signature = signature;
