@@ -31,6 +31,8 @@ All anchors are observed bar indices, not future bars. Invalid/noninteger/out-of
 
 There are at most 512 geometry objects and one table per run. A table has at most 24 rows ×8 cells, with 40 characters per cell, and supports the four `topRight`, `topLeft`, `bottomRight`, `bottomLeft` corners. Table foreground/background default to the current chart theme. Worker over-budget calls fail explicitly; the page independently bounds and validates untrusted results.
 
+Independent table glyph-clipping correction (also applies without `avoidOverlap`): column widths reserve the union of measured ink and advance, taking each column's left/right extrema across all rows separately, plus 1 CSS px safety on each side. A matching common paint inset protects left-overhanging glyphs; measurement uses the same font, left alignment and middle baseline as painting. Tables retain their corner anchors, padding/gaps, plain text, colors and font sizes. Their outer width still respects the pane limit; narrow panes retain per-cell clipping rather than allowing text to overwrite adjacent columns. Collision obstacles use this same table layout.
+
 Geometry-only overlays attach directly to the main price series. Boxes draw below candles; lines/text/table above them. They reproject through the real chart time/price transforms on every repaint, are clipped to the pane, and add **no series, OHLC points, price-axis labels or autoscale provider**. Text whose anchor leaves the visible pane is skipped rather than pinned to an edge. Hidden entries, rebuilds, errors, symbol/timeframe resets and removal clear or hide their geometry. Without an overlay or a first plot, a pane-only drawing script has no series to attach to.
 
 ## Opt-in text collision avoidance
@@ -41,7 +43,7 @@ draw.text(lastIndex, pdl, {text:'PDL', fontSize:10, position:'below', avoidOverl
 draw.text(lastIndex, nyamLow, {text:'NYAM Low', fontSize:10, position:'below', avoidOverlap:true});
 ```
 
-Only boolean `avoidOverlap:true` opts in, and only on `draw.text`. Omission, `false`, strings and numbers retain the exact legacy drawing shape/coordinates. The worker and page independently enforce this rule. Existing text/font defaults, settings, markers, lines, boxes and tables do not change.
+Only boolean `avoidOverlap:true` opts in, and only on `draw.text`. Omission, `false`, strings and numbers retain the exact legacy drawing shape/coordinates. The worker and page independently enforce this rule. Existing text/font defaults, settings, markers, lines and boxes do not change; the separate table ink-clipping correction is described above.
 
 On each repaint the renderer measures the **actual current Canvas font, alignment and baseline**, including signed ink overhangs, and reserves both ink and advance bounds with at least 2 CSS px between labels/obstacles. It tries the original row horizontally first, then nearby rows on the same price-line side, before expanding the search across the pane. The 96px local preference is **not a displacement cap**. `below` never shifts above its original baseline/price line; `above` never shifts below it; `right` can use either direction. Input order deterministically breaks ties. No text is shrunk, truncated, replaced, merged, recolored or rounded.
 

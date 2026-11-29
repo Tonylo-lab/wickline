@@ -167,22 +167,31 @@ export class ScriptDrawings {
     if (!rows.length || width < 50 || height < 50) return null;
     const count = Math.max(0, ...rows.map((r) => r.length));
     if (!count) return null;
-    ctx.save(); ctx.font = `${item.fontSize}px sans-serif`;
-    const gap = 14, pad = 8, rowH = item.fontSize + 8;
-    const cols = Array.from({ length: count }, (_, i) => Math.max(0, ...rows.map((r) => ctx.measureText(r[i] || '').width)));
+    ctx.save(); ctx.font = `${item.fontSize}px sans-serif`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    const gap = 14, pad = 8, rowH = item.fontSize + 8, inkPad = 1; // CSS px of hinting/raster safety per side.
+    const extents = Array.from({ length: count }, () => ({ left: 0, right: 0 }));
+    rows.forEach((row) => row.forEach((cell, ci) => {
+      const bounds = measureTextBounds(ctx, cell, 0, 0, item.fontSize);
+      extents[ci].left = Math.min(extents[ci].left, bounds.left);
+      extents[ci].right = Math.max(extents[ci].right, bounds.right);
+    }));
+    // All rows share one paint origin per column. Left and right extrema may belong to DIFFERENT
+    // cells, so max(single-cell width) is insufficient once a common left inset is applied.
+    const colInsets = extents.map((b) => inkPad - b.left);
+    const cols = extents.map((b) => b.right - b.left + 2 * inkPad);
     ctx.restore();
     const natural = cols.reduce((a, b) => a + b, 0) + (count - 1) * gap + 2 * pad;
     const w = Math.min(width - 20, natural), h = Math.min(height - 20, rows.length * rowH + 2 * pad);
     const x = item.position.endsWith('Right') ? width - w - 10 : 10;
     // Top tables leave space for the chart's existing indicator/OHLC legend.
     const y = item.position.startsWith('bottom') ? height - h - 10 : Math.min(54, height - h - 10);
-    return { rows, gap, pad, rowH, cols, natural, x, y, w, h };
+    return { rows, gap, pad, rowH, cols, colInsets, natural, x, y, w, h };
   }
 
   drawTable(ctx, item, width, height, theme) {
     const layout = this.tableLayout(ctx, item, width, height);
     if (!layout) return;
-    const { rows, gap, pad, rowH, cols, natural, x, y, w, h } = layout;
+    const { rows, gap, pad, rowH, cols, colInsets, natural, x, y, w, h } = layout;
     const count = cols.length;
     ctx.save(); ctx.font = `${item.fontSize}px sans-serif`;
     ctx.fillStyle = item.background || theme.bg || '#15171b';
@@ -197,7 +206,7 @@ export class ScriptDrawings {
       r.forEach((cell, ci) => {
         // A clipped cell cannot overwrite its neighbour on small panes. Values are plain canvas text.
         ctx.save(); ctx.beginPath(); ctx.rect(cx, y + pad + ri * rowH, Math.max(1, cols[ci] * scale), rowH); ctx.clip();
-        ctx.fillText(cell, cx, y + pad + (ri + 0.5) * rowH); ctx.restore();
+        ctx.fillText(cell, cx + colInsets[ci], y + pad + (ri + 0.5) * rowH); ctx.restore();
         cx += cols[ci] * scale + gap;
       });
     });

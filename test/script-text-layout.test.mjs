@@ -397,4 +397,138 @@ ok('overflow overlay uses its own pane left scale and pane offset rather than pa
   f.paint(); const panel = f.primitive.textOverflow;
   assert.equal(panel.mode, 'pane'); near(panel.element.getBoundingClientRect().left, f.elements.pane.rect.left + 36 + panel.bounds.left);
 });
+// Frozen Chromium native metrics from source-Gnvfqo/table-clipping-diagnostic.json.
+// These are real ink overhangs, not an assumption that measureText.width contains the glyphs.
+const nativeTableMetrics = Object.fromEntries([
+  ['N/20', 22.249969482421875, 0, 22.699981689453125, 5.796875],
+  ['Last Range', 50.50830078125, 0, 50.96830749511719, 6.796875],
+  ['Average', 36.8740234375, 1, 37.33403015136719, 6.796875],
+  ['ASIA', 21.049957275390625, 1, 21.969970703125, 4.796875],
+  ...['299.1186', '276.8573', '200.2699', '252.1942'].map((text) => [text, 41.629913330078125, 0, 42.079925537109375, 4.796875]),
+].map(([text, width, left, right, descent]) => [text, { width, actualBoundingBoxLeft: left, actualBoundingBoxRight: right,
+  actualBoundingBoxAscent: 4.203125, actualBoundingBoxDescent: descent }]));
+class TableInkContext extends CanvasContext {
+  constructor(metrics = nativeTableMetrics) { super(); this.metrics = metrics; this.clipBounds = null; this.clipStack = []; this.rectPath = null; this.painted = []; }
+  save() { super.save(); this.clipStack.push(this.clipBounds && { ...this.clipBounds }); }
+  restore() { super.restore(); this.clipBounds = this.clipStack.pop(); }
+  beginPath() { super.beginPath(); this.rectPath = null; }
+  rect(x, y, width, height) { this.rectPath = { left: x, top: y, right: x + width, bottom: y + height }; }
+  clip() {
+    if (!this.rectPath) return;
+    const r = this.rectPath, previous = this.clipBounds;
+    this.clipBounds = previous ? { left: Math.max(previous.left, r.left), top: Math.max(previous.top, r.top),
+      right: Math.min(previous.right, r.right), bottom: Math.min(previous.bottom, r.bottom) } : { ...r };
+  }
+  measureText(text) {
+    if (!this.metrics[text]) return super.measureText(text);
+    const size = Number.parseFloat(this.font), scale = size / 10;
+    const metrics = Object.fromEntries(Object.entries(this.metrics[text]).map(([key, value]) => [key, value * scale]));
+    const start = this.textAlign === 'right' ? -metrics.width : this.textAlign === 'center' ? -metrics.width / 2 : 0;
+    if (Number.isFinite(metrics.actualBoundingBoxLeft)) metrics.actualBoundingBoxLeft -= start;
+    if (Number.isFinite(metrics.actualBoundingBoxRight)) metrics.actualBoundingBoxRight += start;
+    this.measures.push({ text, font: this.font, align: this.textAlign, baseline: this.textBaseline, metrics }); return metrics;
+  }
+  fillText(text, x, y, maxWidth) {
+    const m = this.measureText(text), size = Number.parseFloat(this.font);
+    // Independent raw ink oracle: deliberately NOT production measureTextBounds.
+    const ink = { left: x - (m.actualBoundingBoxLeft ?? 0), right: x + (m.actualBoundingBoxRight ?? m.width),
+      top: y - (m.actualBoundingBoxAscent ?? size / 2), bottom: y + (m.actualBoundingBoxDescent ?? size / 2) };
+    this.painted.push({ text, x, y, ink, advance: m.width, clip: this.clipBounds && { ...this.clipBounds } });
+    super.fillText(text, x, y, maxWidth);
+  }
+}
+const tableItem = (rows, options = {}) => ({ type: 'table', rows, fontSize: 10, position: 'topRight', color: '#739abc', background: '#17191d', ...options });
+function tableInkFits(ctx) {
+  for (const p of ctx.painted) {
+    assert.ok(p.clip, `${p.text} must have a real cell clip`);
+    assert.ok(p.ink.left >= p.clip.left + 1 - 1e-7 && p.ink.right <= p.clip.right - 1 + 1e-7,
+      `${p.text} ink ${JSON.stringify(p.ink)} escaped buffered cell ${JSON.stringify(p.clip)}`);
+    assert.ok(p.x >= p.clip.left + 1 - 1e-7 && p.x + p.advance <= p.clip.right - 1 + 1e-7, `${p.text} advance escaped buffered cell`);
+    assert.ok(p.ink.top >= p.clip.top - 1e-7 && p.ink.bottom <= p.clip.bottom + 1e-7);
+  }
+  assert.equal(ctx.stack.length, 0); assert.equal(ctx.clipStack.length, 0); assert.equal(ctx.clipBounds, null);
+}
+ok('native N/20 and Last Range right ink beyond advance is not cropped by the actual cell clip', () => {
+  near(nativeTableMetrics['N/20'].actualBoundingBoxRight - nativeTableMetrics['N/20'].width, .45001220703125);
+  assert.ok(nativeTableMetrics['Last Range'].actualBoundingBoxRight > nativeTableMetrics['Last Range'].width);
+  const ctx = new TableInkContext(), primitive = new ScriptDrawings(() => []);
+  primitive.drawTable(ctx, tableItem([['N/20', 'Last Range']]), 640, 320, {}); tableInkFits(ctx);
+  assert.deepEqual(ctx.painted.map((p) => p.text), ['N/20', 'Last Range']);
+});
+ok('native ASIA and Average left ink get a paint inset without clipping the opposite edge', () => {
+  const ctx = new TableInkContext(), primitive = new ScriptDrawings(() => []), item = tableItem([['Average', 'ASIA']]);
+  primitive.drawTable(ctx, item, 640, 320, {}); tableInkFits(ctx);
+  for (const p of ctx.painted) near(p.x - p.clip.left, 2); // 1px native left overhang + 1 CSS px safety.
+  assert.ok(ctx.text.every((p) => p.font === '10px sans-serif' && p.color === item.color && p.maxWidth === undefined));
+});
+ok('cross-row left and right maxima reserve their combined column extent in both row orders', () => {
+  for (const rows of [[['Average'], ['299.1186']], [['299.1186'], ['Average']]]) {
+    const ctx = new TableInkContext(), primitive = new ScriptDrawings(() => []), item = tableItem(rows);
+    const layout = primitive.tableLayout(ctx, item, 640, 320);
+    // max(single-cell union width) is 42.0799; the common 1px overhang inset plus both
+    // 1 CSS px safety edges requires 45.0799, regardless of which row appears first.
+    near(layout.cols[0], 3 + nativeTableMetrics['299.1186'].actualBoundingBoxRight);
+    primitive.drawTable(ctx, item, 640, 320, {}); tableInkFits(ctx);
+    near(ctx.painted[0].x, ctx.painted[1].x);
+  }
+});
+ok('signed left bearings do not erase advance-only space or add a false left overhang', () => {
+  const ctx = new TableInkContext({
+    inset: { width: 18, actualBoundingBoxLeft: -3, actualBoundingBoxRight: 11 },
+    overhang: { width: 9, actualBoundingBoxLeft: 4, actualBoundingBoxRight: 8 },
+  });
+  const primitive = new ScriptDrawings(() => []), item = tableItem([['inset'], ['overhang']]);
+  const layout = primitive.tableLayout(ctx, item, 640, 320);
+  near(layout.cols[0], 24); near(layout.colInsets[0], 5); // [-4,18] + 1px per side.
+  primitive.drawTable(ctx, item, 640, 320, {}); tableInkFits(ctx);
+});
+ok('table measurement uses its paint font/left/middle state and restores arbitrary incoming state', () => {
+  const primitive = new ScriptDrawings(() => []);
+  for (const fontSize of [8, 10, 12, 24]) for (const position of ['topLeft', 'topRight', 'bottomLeft', 'bottomRight']) {
+    // Captured native metrics are for 10px only; other fonts use the variable-size mock,
+    // rather than pretending hinted Chromium ink is linearly scalable between font sizes.
+    const ctx = new TableInkContext(fontSize === 10 ? nativeTableMetrics : {}), item = tableItem([['N/20', 'Average'], ['ASIA', '299.1186']], { fontSize, position });
+    Object.assign(ctx, { font: '22px serif', textAlign: 'right', textBaseline: 'top' });
+    const layout = primitive.tableLayout(ctx, item, 640, 320);
+    assert.equal(ctx.font, '22px serif'); assert.equal(ctx.textAlign, 'right'); assert.equal(ctx.textBaseline, 'top');
+    primitive.drawTable(ctx, item, 640, 320, {}); tableInkFits(ctx);
+    assert.ok(ctx.measures.every((m) => m.font === `${fontSize}px sans-serif` && m.align === 'left' && m.baseline === 'middle'));
+    assert.equal(ctx.font, '22px serif'); assert.equal(ctx.textAlign, 'right'); assert.equal(ctx.textBaseline, 'top');
+    near(position.endsWith('Right') ? layout.x + layout.w : layout.x, position.endsWith('Right') ? 630 : 10);
+    near(position.startsWith('bottom') ? layout.y + layout.h : layout.y, position.startsWith('bottom') ? 310 : 54);
+  }
+});
+ok('width-only table metrics reserve advance plus safety insets and bounded plain text', () => {
+  const ctx = new TableInkContext({ 'N/20': { width: 22.249969482421875 }, Average: { width: 36.8740234375 } });
+  const primitive = new ScriptDrawings(() => []), item = tableItem([['N/20', 'Average']]);
+  const layout = primitive.tableLayout(ctx, item, 640, 320);
+  assert.deepEqual(layout.cols, [24.249969482421875, 38.8740234375]);
+  primitive.drawTable(ctx, item, 640, 320, {}); tableInkFits(ctx);
+  near(ctx.painted[0].x, layout.x + 8 + 1); near(ctx.painted[1].x, layout.x + 8 + layout.cols[0] + 14 + 1);
+});
+ok('table obstacle and actually painted outer rectangle use exactly the same ink-aware layout', () => {
+  const table = tableItem([['N/20', 'Last Range', 'Average'], ['ASIA', '276.8573', '299.1186'], ['ASIA', '200.2699', '252.1942']]);
+  const f = fixture([drawText('PDL', 50, { t1: 230 }), table], 400, 200), ctx = new TableInkContext();
+  f.primitive.draw({ useMediaCoordinateSpace: (fn) => fn({ context: ctx, mediaSize: { width: 400, height: 200 } }) }, 'top');
+  const obstacle = f.primitive.textObstacles.find((r) => r.kind === 'table'), painted = ctx.fills[0];
+  assert.deepEqual({ left: obstacle.left, top: obstacle.top, right: obstacle.right, bottom: obstacle.bottom },
+    { left: painted.x, top: painted.y, right: painted.x + painted.w, bottom: painted.y + painted.h });
+  disjoint(f.primitive.textLayout, 400, 200, [obstacle]);
+  // Only table cells have cell clips; opt-in labels retain the enclosing pane clip instead.
+  tableInkFits({ ...ctx, painted: ctx.painted.filter((p) => p.text !== 'PDL') });
+});
+ok('narrow ink-aware tables retain pane bounds and nonoverlapping cell clips without changing text/font', () => {
+  const primitive = new ScriptDrawings(() => []), rows = [['Average', 'N/20', 'Last Range'], ['299.1186', 'ASIA', '276.8573']];
+  for (const width of [80, 120, 240]) {
+    const ctx = new TableInkContext(), item = tableItem(rows), layout = primitive.tableLayout(ctx, item, width, 160);
+    primitive.drawTable(ctx, item, width, 160, {});
+    near(layout.w, Math.min(width - 20, layout.natural)); near(layout.x + layout.w, width - 10);
+    for (const [i, p] of ctx.painted.entries()) {
+      assert.ok(p.clip.left >= layout.x && p.clip.right <= layout.x + layout.w);
+      if (i % 3) assert.ok(ctx.painted[i - 1].clip.right <= p.clip.left);
+    }
+    assert.deepEqual(ctx.text.map((p) => p.text), rows.flat());
+    assert.ok(ctx.text.every((p) => p.font === '10px sans-serif' && p.maxWidth === undefined && p.color === item.color));
+  }
+});
 console.log(`\n${count} script text layout checks passed`);
