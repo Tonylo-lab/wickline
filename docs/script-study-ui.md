@@ -61,6 +61,12 @@ After that complete free-slot search and disclosure reservation, a fitted name a
 
 For renderer diagnostics, `ScriptDrawings.textLayout` retains every opted-in item with its original `id` (drawing-array index), `type`, name/color/time (plus `p1` only for price text), true `anchorX`/`anchorY` (the time-line footer for vline captions), and `status: 'placed' | 'overflow' | 'offscreen'`. Placed entries include final fill point `x`/`y`, `dx`/`dy`, measured `bounds` and optional `leader: {from,to}`; overflow entries include a `reason` and retain their original measurements as `preferred`, with **no final `x`/`y`/`bounds`**, and must not be painted. `textObstacles` exposes the reserved rectangles. `textOverflow.element/bounds/mode` identify the owning disclosure and `pane`, `legend-flow` or `unavailable` mounting (the latter is for non-DOM hosts). The native elements use `data-script-text-overflow`, `data-script-text-overflow-summary`, `data-script-text-overflow-list` and per-item `data-script-text-index`; rows also retain `data-type`, `data-time`, `data-text` and `data-color`, with `data-price` only for price text. Identities are plain `textContent`, not HTML. These per-frame audit records are not script input/settings state.
 
+## Community validation
+
+The community sandbox validates the real worker output with the same bounded sanitizer as the chart. Drawing-only indicators count as output only when they have a host series: use `indicator('Name', {overlay:true})` to attach directly to the price chart, or provide a plot for a separate pane. Invalid drawings, logs and local notices do not count as chart output. Legacy plot/marker checks and sandbox permissions are unchanged.
+
+This API does not add `time_utc`; the separate UTC timestamp change is independent. Its geometry indices still refer to the supplied chart bars. Community approval also does not update installed desktop applications: scripts using these APIs need a release that includes them.
+
 ## Local notices
 
 `notify(key,text)` requests a local in-app toast only (not an OS, network or trading alert). At most 20 notices per run; keys 80 characters and messages 200. Use stable unique event keys and emit only events on the current last bar. The host suppresses the first result, configuration/source/symbol/timeframe/history/restart changes, replay and hidden entries; repeated bar/key pairs are deduplicated with bounded memory. `ctx.noPlots` runs suppress geometry and notices. No browser permission is requested.

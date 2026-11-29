@@ -13,8 +13,9 @@ export function cleanDrawing(v, n, color) {
   if (!v || typeof v !== 'object') return null;
   const type = v.type;
   if (type === 'table') {
-    if (!Array.isArray(v.rows) || v.rows.length > DRAW_LIMITS.rows) return null;
+    if (!Array.isArray(v.rows) || !v.rows.length || v.rows.length > DRAW_LIMITS.rows) return null;
     if (v.rows.some((r) => !Array.isArray(r) || r.length > DRAW_LIMITS.columns)) return null;
+    if (!v.rows.some((r) => r.length)) return null; // The renderer cannot paint a table with no cells.
     return { type, rows: v.rows.map((r) => r.map(text)), position: pick(v.position, corners, 'topRight'),
       fontSize: bounded(v.fontSize, 8, 24, 10), color: color(v.color, null), background: color(v.background, null) };
   }

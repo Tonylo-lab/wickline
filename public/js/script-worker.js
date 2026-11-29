@@ -208,7 +208,7 @@ function run({ code, data, inputs = {}, ctx = {} }) {
       out.inputs.push({ key, title: String(title), def, type, options, min: opts.min, max: opts.max, step: opts.step,
         group: metadataText(opts.group, 60), inline: metadataText(opts.inline, 40), hideLabel: opts.hideLabel === true,
         tooltip: metadataText(opts.tooltip, 240) });
-      const v = inputs[key];
+      const v = Object.hasOwn(inputs, key) ? inputs[key] : undefined;
       if (v === undefined) return def;
       if (type === 'color') return normalizeColorInput(v) || def;
       if (type === 'time') return normalizeTimeInput(v) || def;

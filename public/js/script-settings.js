@@ -44,7 +44,7 @@ export function renderSettingsInputs(params = [], values = {}, { optionLabel = (
   const layout = settingsLayout(params);
   const indexes = new Map(params.map((p, i) => [p, i]));
   const field = (p) => {
-    const v = values[p.key] ?? p.def;
+    const v = (Object.hasOwn(values, p.key) ? values[p.key] : undefined) ?? p.def;
     const index = indexes.get(p);
     const id = `study-setting-${index}`;
     const label = p.label ?? p.title ?? p.key;
