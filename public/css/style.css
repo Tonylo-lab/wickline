@@ -801,6 +801,8 @@ body.popout .hide-popout { display: none; }
 .script-settings-grouped .ss-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-width: 0; margin-bottom: 10px; }
 .script-settings-grouped .ss-row > .ss-field { flex: 1 1 200px; min-width: 0; margin: 0; }
 .script-settings-grouped .ss-row > .ss-textarea { flex-basis: 100%; }
+/* Standalone enum values (time zones/history/extension modes) must not inherit the 110px numeric-field width. */
+#ind-settings.script-settings-grouped .ss-row:not(.ss-inline) select { width: 240px; max-width: 68%; }
 .script-settings-grouped .ss-inline { padding: 6px 8px; border-radius: var(--radius); background: var(--bg); }
 .script-settings-grouped .ss-inline > .ss-field { flex: 0 1 auto; gap: 6px; }
 .script-settings-grouped .ss-inline > .ss-bool { flex-direction: row-reverse; justify-content: flex-end; }
@@ -815,6 +817,8 @@ body.popout .hide-popout { display: none; }
   #ind-settings.script-settings-grouped { padding: 12px; }
   .script-settings-grouped .ss-inline > .ss-bool:first-child { flex-basis: calc(100% - 56px); }
   .script-settings-grouped .ss-inline > .ss-time { flex: 1 1 104px; }
+  .script-settings-grouped .ss-row:not(.ss-inline) > .ss-select { flex-direction: column; align-items: stretch; gap: 6px; }
+  #ind-settings.script-settings-grouped .ss-row:not(.ss-inline) select { width: 100%; max-width: 100%; }
   #ind-settings.script-settings-grouped .ss-time input { width: 100%; }
   #ind-settings.script-settings-grouped .pop-actions { bottom: -12px; }
 }
