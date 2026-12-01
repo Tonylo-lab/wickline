@@ -222,7 +222,7 @@ function createView(state) {
     onSearch: (x) => { setActive(x); search.open('open'); },
     onEditScript: (x, id) => { if (id) editor.edit(id); },
     onSettings: () => openSettings(),
-    onCreateAlert: (x, price) => openAlertDialog(x.state.symbol, price),
+    onCreateAlert: (x, price) => openAlertDialog(x.state.symbol, price, x.meta.precision),
   });
   v.setAlerts(alerts.items);
   return v;
@@ -1486,7 +1486,7 @@ $('#al-add').addEventListener('click', () => openAlertDialog());
 $('#al-clear').addEventListener('click', () => alerts.clearTriggered());
 $('#alert-btn').addEventListener('click', () => openAlertDialog());
 
-function openAlertDialog(symbol = activeView?.state.symbol, price = null) {
+function openAlertDialog(symbol = activeView?.state.symbol, price = null, precision = null) {
   if (!symbol) return;
   alertSymbol = symbol;
   $('#al-symbol').textContent = displayTicker(symbol);
@@ -1496,7 +1496,7 @@ function openAlertDialog(symbol = activeView?.state.symbol, price = null) {
     p = v?.lastBar.close ?? watchlistList.lastPrice(symbol) ?? null;
   }
   const v = views.find((x) => x.state.symbol === symbol);
-  const decimals = v?.meta.precision ?? (p != null ? smartDecimals(p) : 2);
+  const decimals = precision ?? v?.meta.precision ?? (p != null ? smartDecimals(p) : 2);
   $('#al-price').value = p != null ? Number(p).toFixed(decimals) : '';
   $('#al-msg').value = '';
   alertModal.hidden = false;

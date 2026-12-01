@@ -8,6 +8,7 @@ import { tfIdOf } from './timeframes.js';
 import { INDICATORS, PALETTE, UP, DOWN, defaultParams, indicatorLabel, optionLabel, heikinAshi, heikinAshiAt } from './indicators.js';
 import { DrawingLayer, DRAW_COLORS, SYMBOL_SIZE, TOOLS, isSymbol } from './drawings.js';
 import { ShiftDragMeasure } from './shift-measure.js';
+import { PriceAxisActions } from './price-axis-actions.js';
 import { applyEntryVisibility, isHidden, setHiddenFlag, syncMarkers } from './entry-visibility.js';
 import { closeFibPanel, fibPanelId, openFibPanel } from './fib-panel.js';
 import { closePointEditor, editablePoints, openPointEditor, pointEditorId, refreshPointEditor } from './point-editor.js';
@@ -448,6 +449,7 @@ export class ChartView {
     VIEWS.add(this);
     this.bindEvents();
     this.rebuildSeries();
+    this.priceAxisActions = new PriceAxisActions(this);
     for (const c of this.state.compares) this.startCompare(c);
   }
 
@@ -877,6 +879,7 @@ export class ChartView {
 
   /** New theme colors: chart chrome always; series only when candle/line colors changed. */
   restyle(seriesChanged) {
+    this.priceAxisActions?.close();
     this.applyTheme();
     this.countdown.colors = { up: CANDLES.up, down: CANDLES.down };
     if (seriesChanged) this.rebuildSeries();
@@ -1257,6 +1260,7 @@ export class ChartView {
 
   /** Recreate every series in z-order: volume behind price, other overlays on top. */
   rebuildSeries() {
+    this.priceAxisActions?.close();
     this.shiftMeasure?.cancel();
     this.rebuilding = true;
     try {
@@ -1305,6 +1309,7 @@ export class ChartView {
   }
 
   setLogScale(on) {
+    this.priceAxisActions?.close();
     this.state.logScale = on;
     this.applyScaleMode();
     this.hooks.onChange?.(this);
@@ -1370,7 +1375,7 @@ export class ChartView {
     this.hooks.onChange?.(this);
   }
 
-  setTool(tool) { this.shiftMeasure.cancel(); this.drawings.setTool(tool); }
+  setTool(tool) { this.priceAxisActions?.close(); this.shiftMeasure.cancel(); this.drawings.setTool(tool); }
   cancelDrawing() { return this.drawings.cancel(); }
   deleteSelectedDrawing() { return this.drawings.deleteSelected(); }
   duplicateSelectedDrawing() { return this.drawings.duplicateSelected(); }
@@ -1378,7 +1383,7 @@ export class ChartView {
   redoDrawing() { return this.drawings.redo(); }
   clearDrawings() { this.drawings.clearAll(); }
 
-  setActive(on) { this.el.classList.toggle('active', on); }
+  setActive(on) { if (!on) this.priceAxisActions?.close(); this.el.classList.toggle('active', on); }
 
   /** Shows a crosshair at the given UTC time (from another chart), or hides it. */
   showCrosshairAt(utc) {
@@ -1472,6 +1477,7 @@ export class ChartView {
   }
 
   destroy() {
+    this.priceAxisActions?.destroy();
     this.shiftMeasure.destroy();
     this.destroyed = true;
     clearInterval(this.replay?.timer);
@@ -1587,6 +1593,7 @@ export class ChartView {
   }
 
   async load() {
+    this.priceAxisActions?.close();
     this.shiftMeasure.cancel();
     const gen = ++this.loadGen;
     this.pauseReplay();
@@ -1985,6 +1992,7 @@ export class ChartView {
 
   /** Shows every loaded candle and lets the user click where the replay should start. */
   startReplayPick() {
+    this.priceAxisActions?.close();
     this.shiftMeasure.cancel();
     if (!this.bars.length || !this.feed) return false;
     this.pauseReplay();
