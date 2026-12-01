@@ -966,9 +966,12 @@ export class ChartView {
         entry.error = null;
         entry.name = script.name;
         this.applyScriptResult(entry, res, times, hadError);
-        entry.noticeState = collectScriptNotices(entry.noticeState, noticeScope, times.at(-1), res.notices,
-          !!this.replay || isHidden(entry.inst) || !!entry.offChart);
-        for (const notice of entry.noticeState.pending) this.hooks.onScriptNotice?.(this, notice);
+        // The notice extension is optional on legacy results; ordinary plot runs need none of it.
+        if (res.notices) {
+          entry.noticeState = collectScriptNotices(entry.noticeState, noticeScope, times.at(-1), res.notices,
+            !!this.replay || isHidden(entry.inst) || !!entry.offChart);
+          for (const notice of entry.noticeState.pending) this.hooks.onScriptNotice?.(this, notice);
+        }
       })
       .catch((err) => {
         if (this.destroyed || this.live.get(entry.inst.id) !== entry) return;
