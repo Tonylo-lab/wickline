@@ -16,6 +16,8 @@ import { BandFill, Countdown, TradeLines } from './primitives.js';
 import { engine, scriptStore } from './scripts.js';
 import { canRunCommunity } from './community.js';
 import { LIMITS, coerceParam, coerceParams, safeColor } from './script-sanitize.js';
+import { ScriptDrawings } from './script-drawings.js';
+import { collectScriptNotices } from './script-drawings-data.js';
 import { esc, formatNumber, formatVolume, uid, withAlpha, fixed, decimalComma } from './util.js';
 import { t, lang, locale } from './i18n.js';
 import { startDownload, whenDownloaded, formatBytes } from './history.js';
@@ -867,6 +869,8 @@ export class ChartView {
   }
 
   removeEntrySeries(entry) {
+    this.clearScriptDrawings(entry);
+    entry.noticeState = null;
     const was = this.rebuilding;
     this.rebuilding = true;
     try {
@@ -953,6 +957,7 @@ export class ChartView {
     entry.lastRun = performance.now();
     const times = this.bars.map((b) => b.time);
     const dataGen = this.dataGen;
+    const noticeScope = JSON.stringify([script.code, entry.inst.params, this.state.symbol, this.tf.id, dataGen, times[0]]);
     engine().run(script.code, this.bars, entry.inst.params, { tfSec: this.tf.sec, symbol: this.state.symbol, tzOffset: this.meta.tzOffset, strategy: entry.inst.strategy }, entry.inst.scriptId)
       .then((res) => {
         if (this.destroyed || this.live.get(entry.inst.id) !== entry) return;
@@ -961,9 +966,14 @@ export class ChartView {
         entry.error = null;
         entry.name = script.name;
         this.applyScriptResult(entry, res, times, hadError);
+        entry.noticeState = collectScriptNotices(entry.noticeState, noticeScope, times.at(-1), res.notices,
+          !!this.replay || isHidden(entry.inst) || !!entry.offChart);
+        for (const notice of entry.noticeState.pending) this.hooks.onScriptNotice?.(this, notice);
       })
       .catch((err) => {
         if (this.destroyed || this.live.get(entry.inst.id) !== entry) return;
+        this.clearScriptDrawings(entry);
+        entry.noticeState = null;
         if (err.restarted) { entry.again = true; return; } // another script hung; just try again
         entry.halted = !!err.halted; // timed out (scripts.js); the message is in the UI language
         entry.error = err.line ? t('chart.err.scriptLine', { line: err.line, message: err.message }) : err.message;
@@ -1000,6 +1010,7 @@ export class ChartView {
       if (!structural && !entry.inst.colors?.[plot.key]) api.applyOptions({ color: plot.color });
       api.setData(times.map((t, i) => this.seriesPoint(entry, plot, i, t)));
     }
+    this.applyScriptDrawings(entry, res.drawings || [], times);
     // Markers go on the price series for overlays, else on the script's own first plot.
     const target = def.overlay ? this.main : entry.series[0]?.api;
     if (res.markers.length && target) {
@@ -1024,6 +1035,28 @@ export class ChartView {
     else this.updateLegend(this.lastCrosshair);
     if (changedParams) this.hooks.onChange?.(this);
     if (res.strategy) this.hooks.onStrategy?.(this, entry);
+  }
+
+  clearScriptDrawings(entry) {
+    if (entry.drawPrim && entry.drawTarget) {
+      try { entry.drawTarget.detachPrimitive(entry.drawPrim); } catch { /* series/chart already removed */ }
+    }
+    entry.drawPrim = null;
+    entry.drawTarget = null;
+    entry.drawData = [];
+  }
+
+  applyScriptDrawings(entry, drawings, times) {
+    const target = entry.def.overlay ? this.main : entry.series[0]?.api;
+    if (!target || !drawings.length) { this.clearScriptDrawings(entry); return; }
+    if (!entry.drawPrim || entry.drawTarget !== target) {
+      this.clearScriptDrawings(entry);
+      entry.drawTarget = target;
+      entry.drawPrim = new ScriptDrawings(() => entry.drawData, () => THEMES[currentTheme]);
+      target.attachPrimitive(entry.drawPrim);
+    }
+    entry.drawData = drawings.map((d) => ({ ...d, t1: times[d.i1], t2: times[d.i2] }));
+    entry.drawPrim.setHidden(isHidden(entry.inst) || !!entry.offChart);
   }
 
   /** Trade markers and entry→exit lines on the price series for a backtest result. */
@@ -1573,7 +1606,12 @@ export class ChartView {
       if (this.replay) this.endReplay();
       this.bars = [];
       this.main.setData([]);
-      for (const entry of this.live.values()) for (const { api } of entry.series) api.setData([]);
+      this.dataGen = (this.dataGen || 0) + 1;
+      for (const entry of this.live.values()) {
+        for (const { api } of entry.series) api.setData([]);
+        this.clearScriptDrawings(entry);
+        entry.noticeState = null;
+      }
       this.seriesLen = 0;
       this.drawings.setContext(this.state.symbol, tf.sec);
       this.drawings.setBars(this.bars);
@@ -1727,7 +1765,11 @@ export class ChartView {
     for (const entry of this.live.values()) {
       // A script's lines hold the old bars until its worker answers. Cleared now, or their times stay on
       // the time scale next to the new ones, and the view jumps when they're replaced.
-      if (resetView && entry.script) for (const { api } of entry.series) api.setData([]);
+      if (resetView && entry.script) {
+        for (const { api } of entry.series) api.setData([]);
+        this.clearScriptDrawings(entry);
+        entry.noticeState = null;
+      }
       this.computeAndSet(entry);
     }
     for (const e of this.compareEntries.values()) this.renderCompare(e);

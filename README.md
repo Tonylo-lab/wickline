@@ -389,6 +389,8 @@ UTC provenance: Yahoo retains its original epoch timestamps, including historica
 - **Live updates:** saving a script updates every chart that uses it.
 - **Your own judgment:** a script can't harm your computer, but its signals can be wrong. Read a strategy before you trade on it.
 
+For bounded lines, boxes, labels, vertical lines and a table without synthetic plot data, see [Script drawings](docs/script-drawings.md). It also documents opt-in text collision avoidance, accessible overflow and local notices. Drawing-only overlays work with the existing `input()` API; grouped settings are not part of this change.
+
 ### Sharing scripts with everyone
 
 **Add someone's script:** open **Indicators → Community** and click it.
