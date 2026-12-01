@@ -9,6 +9,7 @@ import { INDICATORS, PALETTE, UP, DOWN, defaultParams, indicatorLabel, optionLab
 import { DrawingLayer, DRAW_COLORS, SYMBOL_SIZE, TOOLS, isSymbol } from './drawings.js';
 import { ShiftDragMeasure } from './shift-measure.js';
 import { PriceAxisActions } from './price-axis-actions.js';
+import { alertLineStyle } from './alert-line-style.js';
 import { applyEntryVisibility, isHidden, setHiddenFlag, syncMarkers } from './entry-visibility.js';
 import { closeFibPanel, fibPanelId, openFibPanel } from './fib-panel.js';
 import { closePointEditor, editablePoints, openPointEditor, pointEditorId, refreshPointEditor } from './point-editor.js';
@@ -1411,10 +1412,13 @@ export class ChartView {
   applyAlertLines() {
     if (!this.main) return;
     for (const l of this.alertLines) { try { this.main.removePriceLine(l); } catch { /* gone */ } }
+    const styles = { solid: LWC.LineStyle.Solid, dashed: LWC.LineStyle.Dashed, dotted: LWC.LineStyle.Dotted };
     this.alertLines = this.alertList
       .filter((a) => a.active && a.symbol === this.state.symbol)
-      .map((a) => this.main.createPriceLine({
-        price: a.price, color: '#FF9800', lineWidth: 1, lineStyle: LWC.LineStyle.Dashed, axisLabelVisible: true, title: t('chart.alertLine'),
+      .map((a) => ({ alert: a, line: alertLineStyle(a.line) }))
+      .filter(({ line }) => line.visible)
+      .map(({ alert, line }) => this.main.createPriceLine({
+        price: alert.price, color: line.color, lineWidth: 1, lineStyle: styles[line.style], axisLabelVisible: true, title: t('chart.alertLine'),
       }));
   }
 

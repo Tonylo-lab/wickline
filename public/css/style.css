@@ -753,6 +753,11 @@ body.popout .hide-popout { display: none; }
 }
 .field:focus, .field-btn:focus { outline: none; border-color: var(--accent); }
 .field-btn { font-weight: 700; cursor: pointer; }
+.alert-line-fields { display: flex; flex-direction: column; gap: 10px; min-width: 0; margin: 0; padding: 4px 0; border: 0; }
+.alert-line-fields legend { padding: 0 0 6px; color: var(--text-strong); font-weight: 600; }
+.alert-line-fields input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.alert-line-fields input[type="color"] { width: 48px; height: 30px; padding: 2px; cursor: pointer; }
+.alert-line-fields :disabled { opacity: .45; cursor: default; }
 .form-note { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
 .form-note code { font: 11.5px var(--mono); color: var(--accent-text); }
 .settings-card { width: min(520px, 100%); }
