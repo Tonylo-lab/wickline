@@ -209,4 +209,36 @@ ok('real reset rendering clears geometry and notice state before scheduling new 
   for (const method of ['updateLegend','applyPaperMarkers','updateQuickTrade','updateToLatest']) v[method] = () => {};
   v.renderAll(true); assert.equal(v.dataGen, 2); assert.deepEqual(e.drawData, []);
 });
+// Import the real method and result application, rather than extracting source into a new env.
+// Only the engine reply/store and chart/legend collaborators are stand-ins; no saved profile is read.
+const { engine, scriptStore } = await import('../public/js/scripts.js');
+const runner = engine(), previousRun = runner.run, previousGet = scriptStore.get;
+try {
+  const v = Object.create(ChartView.prototype), emitted = [];
+  const e = {inst:{id:'legacy',scriptId:'local',params:{}},series:[]};
+  v.live = new Map([['legacy',e]]); v.state = {symbol:'SAMPLE',tf:'1h'}; v.meta = {tzOffset:0};
+  v.bars = [{time:1700000000,open:1,high:2,low:0,close:1,volume:1}];
+  v.chart = {panes:()=>[]}; v.main = view.main; v.hooks = {onScriptNotice:(_,notice)=>emitted.push(notice)};
+  v.buildLegend = () => {}; v.updateLegend = () => {};
+  const {drawings,notices,...legacy} = sanitizeResult({meta:{name:'Legacy',overlay:true}}, {bars:1});
+  let output = legacy;
+  runner.run = () => Promise.resolve(output);
+  scriptStore.get = () => ({code:"indicator('Legacy',{overlay:true});",name:'Legacy'});
+  const rerun = async () => {
+    v.runScript(e, true);
+    await new Promise((resolve)=>setImmediate(resolve)); // Drain then/catch/finally, not a timing sleep.
+    assert.equal(e.running, false); assert.equal(e.error, null);
+  };
+  await rerun(); assert.equal(e.noticeState, null); assert.deepEqual(emitted, []);
+  e.noticeState = {scope:'stale',seen:new Set(['old']),pending:[{key:'old',text:'Old'}]};
+  await rerun(); assert.equal(e.noticeState, null); assert.deepEqual(emitted, []);
+  output = {...legacy,notices:[]}; await rerun(); assert.deepEqual(e.noticeState.pending, []);
+  output = {...legacy,notices:[{key:'live',text:'New live event'}]};
+  await rerun(); assert.deepEqual(emitted, [{key:'live',text:'New live event'}]);
+  await rerun(); assert.equal(emitted.length, 1);
+  output = {...legacy,notices:'not an extension'}; await rerun(); assert.equal(e.noticeState, null);
+  count++; console.log('  ok real ChartView.runScript accepts legacy results and keeps notice opt-in/dedupe explicit');
+} finally {
+  runner.run = previousRun; scriptStore.get = previousGet;
+}
 console.log(`\n${count} script drawing checks passed`);

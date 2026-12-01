@@ -967,11 +967,11 @@ export class ChartView {
         entry.name = script.name;
         this.applyScriptResult(entry, res, times, hadError);
         // The notice extension is optional on legacy results; ordinary plot runs need none of it.
-        if (res.notices) {
+        if (Array.isArray(res.notices)) {
           entry.noticeState = collectScriptNotices(entry.noticeState, noticeScope, times.at(-1), res.notices,
             !!this.replay || isHidden(entry.inst) || !!entry.offChart);
           for (const notice of entry.noticeState.pending) this.hooks.onScriptNotice?.(this, notice);
-        }
+        } else entry.noticeState = null;
       })
       .catch((err) => {
         if (this.destroyed || this.live.get(entry.inst.id) !== entry) return;
