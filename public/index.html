@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <!-- The same policy as server.mjs (PAGE_CSP), for a static copy of the site. Its connect-src also allows any https: server and a local one (Settings → Advanced: Server URL). -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https: http://localhost:* http://127.0.0.1:* wss://data-stream.binance.vision wss://stream.binance.com:9443 wss://fstream.binance.com wss://ws-feed.exchange.coinbase.com wss://stream.bybit.com wss://stream.bytick.com wss://ws.okx.com:8443 wss://wsaws.okx.com:8443 wss://streamer.finance.yahoo.com; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https: http://localhost:* http://127.0.0.1:* wss://data-stream.binance.vision wss://stream.binance.com:9443 wss://fstream.binance.com wss://ws-feed.exchange.coinbase.com wss://stream.bybit.com wss://stream.bytick.com wss://ws.okx.com:8443 wss://streamer.finance.yahoo.com; object-src 'none'; base-uri 'none'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Wickline</title>
   <meta name="description" content="Free, open-source charting platform: live crypto, stocks, forex, futures, 100 indicators, your own JavaScript indicators, drawing tools, alerts and multi-chart layouts.">
@@ -83,6 +83,12 @@
 
     <div class="spacer"></div>
 
+    <button id="undo-btn" class="tb-btn icon history-btn" type="button" title="Undo drawing" aria-label="Undo drawing" data-i18n-title="app.hdr.undo" data-i18n-aria-label="app.hdr.undo" disabled>
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="m9 5-5 5 5 5M4 10h9a7 7 0 0 1 7 7v2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <button id="redo-btn" class="tb-btn icon history-btn" type="button" title="Redo drawing" aria-label="Redo drawing" data-i18n-title="app.hdr.redo" data-i18n-aria-label="app.hdr.redo" disabled>
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="m15 5 5 5-5 5M20 10h-9a7 7 0 0 0-7 7v2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
     <button id="ext-btn" class="tb-btn" title="Extended hours: pre-market and after-hours trades move intraday stock candles (overnight trades show as a price line)" data-i18n-title="app.hdr.extTip" data-i18n="app.hdr.ext" hidden>Ext</button>
     <button id="log-btn" class="tb-btn" title="Logarithmic price scale" data-i18n-title="app.hdr.logTip" data-i18n="app.hdr.log">Log</button>
     <button id="settings-btn" class="tb-btn icon" title="Data sources, language &amp; settings" aria-label="Data sources, language &amp; settings" data-i18n-title="app.hdr.settings" data-i18n-aria-label="app.hdr.settings">

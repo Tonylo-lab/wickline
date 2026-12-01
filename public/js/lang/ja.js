@@ -1,5 +1,7 @@
 // Japanese UI text (js/i18n.js). Same keys as en.js; keep every {placeholder}.
 export default {
+  'app.hdr.undo': '描画を元に戻す (Ctrl/Cmd+Z)',
+  'app.hdr.redo': '描画をやり直す (Ctrl/Cmd+Shift+Z)',
   'draw.favorites.title': 'お気に入りの描画ツール',
   'draw.favorites.add': '{tool}をお気に入りに追加',
   'draw.favorites.remove': '{tool}をお気に入りから削除',
@@ -531,6 +533,7 @@ export default {
   'draw.durD': '{n}日',
   'draw.durH': '{n}時間',
   'draw.durM': '{n}分',
+  'draw.durS': '{n}秒',
   'draw.target': '利確{price}（{pct}）',
   'draw.stop': '損切り{price}（{pct}）',
   'draw.longRR': 'ロング · R:R {rr}',
@@ -564,6 +567,7 @@ export default {
   'search.title.compare': '比較銘柄',
   'search.title.alert': 'アラートの銘柄',
   'search.popular': '人気',
+  'search.cryptocap': '暗号資産の時価総額とドミナンス',
   'search.searching': '検索中…',
   'search.typeToSearch': '入力して検索します。',
   'search.dataFrom': '{source}のデータ',
@@ -1551,9 +1555,9 @@ export default {
   'ed.deleted': '「{name}」を削除しました。',
   'ed.doc.structure': '構成',
   'ed.doc.data': 'データ（配列：1本につき1つの値、古い順）',
-  'ed.doc.dataText': '{series}、<code>n</code> = バーの本数、<code>symbol</code>、<code>timeframe.seconds</code>、<code>timeframe.intraday</code>。通常のJavaScriptが使えます：<code>close.map((c, i) =&gt; c - open[i])</code>。',
+  'ed.doc.dataText': '{series}、<code>n</code> = バーの本数、<code>symbol</code>、<code>timeframe.seconds</code>、<code>timeframe.intraday</code>。通常のJavaScriptが使えます：<code>close.map((c, i) =&gt; c - open[i])</code>。 <code>time_utc</code> は読み取り専用の UTC エポック秒、<code>time</code> は従来どおりチャートのオフセット適用後の秒数です。',
   'ed.doc.inputs': 'インプット（インジケーターの設定に表示）',
-  'ed.doc.inputsText': '<code>input(title, 14)</code> 数値 · <code>input(title, true)</code> チェックボックス · <code>input(title, \'EMA\', { options: [\'EMA\', \'SMA\'] })</code> リスト。オプション：<code>min max step</code>。',
+  'ed.doc.inputsText': '<code>input(title, \'#000000\', { type: \'color\' })</code> カラーピッカー · <code>input(title, 14)</code> 数値 · <code>input(title, true)</code> チェックボックス · <code>input(title, \'EMA\', { options: [\'EMA\', \'SMA\'] })</code> リスト。オプション：<code>min max step</code>。',
   'ed.doc.output': '出力',
   'ed.doc.plot': '<code>plot(values, { title, color, style, width })</code> — style：<code>line</code>、<code>histogram</code>、<code>dots</code>、<code>step</code>。<code>color</code>には1色、またはバーごとの色を持つ配列／関数を指定できます。<code>fill</code>用のIDを返します。',
   'ed.doc.levels': '<code>hline(70, { color })</code> 水平線 · <code>fill(a, b, { color })</code> 2つのプロット（または2つの数値）の間を塗りつぶし · <code>marker(conditions, { position: \'above\'|\'below\', shape: \'up\'|\'down\'|\'circle\'|\'square\', color, text })</code> 条件が真のバーすべてにマーク · <code>log(...)</code> このコンソールに出力。',
@@ -1632,4 +1636,16 @@ export default {
   'comm.pub.opened': 'ブラウザーでGitHubを開きました。「Submit new issue」を押すと公開されます。',
   'comm.pub.openedPaste': 'ブラウザーでGitHubを開きました。スクリプトが長いため、Code欄に貼り付けてから「Submit new issue」を押してください。',
   'comm.pub.openedPasteCopied': 'ブラウザーでGitHubを開きました。スクリプトが長いため、Code欄に貼り付けて（クリップボードにコピー済み）から「Submit new issue」を押してください。',
+
+  // Crypto market cap and dominance (js/cryptocap.js)
+  'cryptocap.name.total': '暗号資産の総時価総額',
+  'cryptocap.name.total2': 'BTCを除く暗号資産の時価総額',
+  'cryptocap.name.total3': 'BTCとETHを除く暗号資産の時価総額',
+  'cryptocap.name.btcD': 'ビットコインのドミナンス（%）',
+  'cryptocap.name.ethD': 'イーサリアムのドミナンス（%）',
+  'cryptocap.name.usdtD': 'テザーのドミナンス（%）',
+  'cryptocap.err.server': '暗号資産の時価総額チャートにはWicklineのサーバーが必要です（デスクトップアプリに内蔵されています）。',
+  'cryptocap.err.unavailable': 'CoinMarketCapのデータを現在取得できません：{reason}',
+  'cryptocap.err.daily': '暗号資産の時価総額は日次データです。日足、週足、月足を選んでください。',
+  'cryptocap.err.unknown': '不明なシンボル CRYPTOCAP:{symbol}。利用可能：TOTAL、TOTAL2、TOTAL3、BTC.D、ETH.D、USDT.D',
 };

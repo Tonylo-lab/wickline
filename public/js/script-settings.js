@@ -34,7 +34,7 @@ export function settingsLayout(params = []) {
 // Native swatches only accept opaque #RRGGBB. The host normalizes saved color strings; a final
 // hex check keeps the native control usable even with an invalid saved value or default.
 function swatchValue(value, fallback, normalize) {
-  const base = HEX_COLOR.test(fallback) ? fallback : '#4FA3F7';
+  const base = HEX_COLOR.test(fallback) ? fallback : '#000000';
   const color = normalize ? normalize(value) || normalize(fallback) : value;
   return HEX_COLOR.test(color) ? color : base;
 }

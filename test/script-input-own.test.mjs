@@ -24,13 +24,13 @@ for (const key of ['toString', 'valueOf', 'hasOwnProperty', 'isPrototypeOf', 'pr
     assert.equal(r.plots[0].values[0], 0);
   });
   check(`${key}: text default is not inherited`, () => {
-    const r = run(`draw.text(0, close[0], {text:input('Label', 'expected', {key:${JSON.stringify(key)}})});`);
-    assert.equal(r.drawings[0].text, 'expected');
+    const r = run(`log(input('Label', 'expected', {key:${JSON.stringify(key)}}));`);
+    assert.equal(r.logs[0], 'expected');
   });
 }
 check('explicit own inherited-name value is used', () => {
-  const r = run("draw.text(0, close[0], {text:input('Label', 'default', {key:'toString'})});", { toString: 'saved' });
-  assert.equal(r.drawings[0].text, 'saved');
+  const r = run("log(input('Label', 'default', {key:'toString'}));", { toString: 'saved' });
+  assert.equal(r.logs[0], 'saved');
 });
 check('explicit own false is retained', () => {
   const r = run("plot(input('Enabled', true, {key:'valueOf'}) ? 1 : 0);", { valueOf: false });

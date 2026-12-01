@@ -52,7 +52,8 @@ const bybitCat = (src) => (src === 'BYBITF' ? 'linear' : 'spot');
 const bybitGet = (src, path) => getFrom(src, BYBIT_REST, path);
 
 const OKX_REST = ['https://www.okx.com', 'https://aws.okx.com'];
-const OKX_WS = ['wss://ws.okx.com:8443/ws/v5/public', 'wss://wsaws.okx.com:8443/ws/v5/public'];
+// One host: OKX's other one (wsaws.okx.com) closes every connection before it opens (seen 29 Nov 2026).
+const OKX_WS = ['wss://ws.okx.com:8443/ws/v5/public'];
 const okxGet = (src, path) => getFrom(src, OKX_REST, path);
 /** OKX's instrument id for one of our tickers: perpetuals end in -SWAP. */
 const okxId = (src, ticker) => (src === 'OKXF' ? `${ticker}-SWAP` : ticker);
@@ -201,7 +202,7 @@ export class ExchangeFeed {
 
   toChart(raw) {
     const bars = this.agg ? aggregateUtc(raw, this.tf) : raw;
-    return bars.map((b) => ({ ...b, time: b.time + this.shift }));
+    return bars.map((b) => ({ ...b, time: b.time + this.shift, utcTime: b.time }));
   }
 
   async loadInitial() {
@@ -246,7 +247,7 @@ export class ExchangeFeed {
       ws.onmessage = (ev) => {
         const m = parse(ev.data);
         if (!m) return;
-        for (const tr of this.ex.trades(m)) tick({ time: Math.floor(tr.ms / 1000) + this.shift, price: tr.price, volume: tr.size * this.size });
+        for (const tr of this.ex.trades(m)) tick({ time: Math.floor(tr.ms / 1000) + this.shift, utcTime: Math.floor(tr.ms / 1000), price: tr.price, volume: tr.size * this.size });
       };
       ws.onclose = () => {
         clearInterval(this.pingTimer);

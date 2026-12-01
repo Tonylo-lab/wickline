@@ -3,8 +3,8 @@
 
 import { TA } from './indicators.js';
 import { runBacktest } from './backtest.js';
-import { LIMITS, normalizeColorInput, normalizeTimeInput, validInputKey, safeColor } from './script-sanitize.js';
-import { createDrawingApi, DRAW_LIMITS } from './script-drawings-data.js';
+import { LIMITS, normalizeColorInput, normalizeTimeInput, validInputKey, markerSize } from './script-sanitize.js';
+import { usesUtcTime } from './script-time.js';
 
 // Scripts can be shared publicly, so take away everything that reaches the network, the app's
 // storage or the page before any script runs. (`(() => {}).constructor('return this')()` gets around
@@ -75,6 +75,11 @@ function run({ code, data, inputs = {}, ctx = {} }) {
   const n = data.time.length;
   const col = (k) => Array.from(data[k]);
   const time = col('time'), open = col('open'), high = col('high'), low = col('low'), close = col('close'), volume = col('volume');
+  // Keep chart coordinates and legacy scripts unchanged. UTC is a separate, read-only series.
+  const offset = Number.isFinite(ctx.tzOffset) ? ctx.tzOffset : 0;
+  const time_utc = usesUtcTime(code)
+    ? Object.freeze(time.map((t, i) => Number.isFinite(data.utcTime?.[i]) ? data.utcTime[i] : t - offset))
+    : undefined;
   const bars = time.map((t, i) => ({ time: t, open: open[i], high: high[i], low: low[i], close: close[i], volume: volume[i] }));
   const hl2 = bars.map((b) => (b.high + b.low) / 2);
   const hlc3 = bars.map((b) => (b.high + b.low + b.close) / 3);
@@ -83,7 +88,7 @@ function run({ code, data, inputs = {}, ctx = {} }) {
 
   const out = {
     meta: { name: 'Untitled script', short: '', overlay: false, precision: null },
-    inputs: [], plots: [], hlines: [], fills: [], markers: [], consts: {}, drawings: [], notices: [],
+    inputs: [], plots: [], hlines: [], fills: [], markers: [], consts: {},
   };
 
   const toSeries = (v, what) => {
@@ -166,14 +171,8 @@ function run({ code, data, inputs = {}, ctx = {} }) {
 
   const api = {
     strategy,
-    draw: createDrawingApi(n, out.drawings, safeColor, !!ctx.noPlots),
-    notify(key, text) {
-      if (ctx.noPlots) return;
-      if (out.notices.length >= DRAW_LIMITS.notices) throw new Error(`notify(): at most ${DRAW_LIMITS.notices} notices per run`);
-      if (typeof key === 'string' && key.length && typeof text === 'string') out.notices.push({ key: key.slice(0, 80), text: text.slice(0, 200) });
-    },
     // data
-    open, high, low, close, volume, time, hl2, hlc3, ohlc4, n,
+    open, high, low, close, volume, time, time_utc, hl2, hlc3, ohlc4, n,
     bar_index: Array.from({ length: n }, (_, i) => i),
     timeframe: Object.freeze({ seconds: ctx.tfSec || 0, intraday: (ctx.tfSec || 0) < 86400 }),
     symbol: ctx.symbol || '',
@@ -190,14 +189,16 @@ function run({ code, data, inputs = {}, ctx = {} }) {
       if (opts.key !== undefined && !validInputKey(opts.key)) throw new Error(`input("${title}"): key must be an ASCII identifier of at most 48 characters`);
       const key = opts.key ?? `in${out.inputs.length}`;
       if (out.inputs.some((p) => p.key === key)) throw new Error(`input("${title}"): duplicate key "${key}"`);
+      // Native controls are opt-in; ordinary strings and selects keep their existing inference.
+      // Explicit color wins over options, and never copies option lists or numeric constraints.
       const explicit = ['color', 'time', 'textarea'].includes(opts.type) ? opts.type : null;
       const type = explicit || (typeof def === 'boolean' ? 'bool' : typeof def === 'string' ? (opts.options ? 'select' : 'text') : 'number');
       if (type === 'color') {
         def = normalizeColorInput(def);
-        if (!def) throw new Error(`input("${title}"): a color default must be #RRGGBB`);
+        if (def === null) throw new Error(`input("${title}"): color default must be a #RRGGBB string (six hex digits)`);
       }
       if (type === 'time' && !normalizeTimeInput(def)) throw new Error(`input("${title}"): a time default must be HH:MM (00:00–23:59)`);
-      if ((type === 'time' || type === 'textarea') && typeof def !== 'string') throw new Error(`input("${title}"): default must be text`);
+      if (type === 'textarea' && typeof def !== 'string') throw new Error(`input("${title}"): default must be text`);
       if (type === 'number' && !Number.isFinite(def)) throw new Error(`input("${title}"): default must be a number, true/false or text`);
       if (typeof def === 'string' && def.length > LIMITS.text) throw new Error(`input("${title}"): text can be at most ${LIMITS.text} characters`);
       const options = type === 'select' ? Array.from(opts.options, String) : undefined;
@@ -205,12 +206,13 @@ function run({ code, data, inputs = {}, ctx = {} }) {
         throw new Error(`input("${title}"): at most ${LIMITS.options} options of up to ${LIMITS.optionText} characters`);
       }
       const metadataText = (v, max) => typeof v === 'string' ? v.slice(0, max) : undefined;
-      out.inputs.push({ key, title: String(title), def, type, options, min: opts.min, max: opts.max, step: opts.step,
+      out.inputs.push({ key, title: String(title), def, type, options,
+        min: type === 'color' ? undefined : opts.min, max: type === 'color' ? undefined : opts.max, step: type === 'color' ? undefined : opts.step,
         group: metadataText(opts.group, 60), inline: metadataText(opts.inline, 40), hideLabel: opts.hideLabel === true,
         tooltip: metadataText(opts.tooltip, 240) });
       const v = Object.hasOwn(inputs, key) ? inputs[key] : undefined;
-      if (v === undefined) return def;
       if (type === 'color') return normalizeColorInput(v) || def;
+      if (v === undefined) return def;
       if (type === 'time') return normalizeTimeInput(v) || def;
       if (type === 'number') return Number.isFinite(Number(v)) ? Number(v) : def;
       if (type === 'bool') return !!v;
@@ -253,9 +255,10 @@ function run({ code, data, inputs = {}, ctx = {} }) {
       const c = toSeries(condition, 'marker()');
       const shape = SHAPES[opts.shape] || 'circle';
       const position = POSITIONS[opts.position] || 'aboveBar';
+      const size = markerSize(opts.size);
       for (let i = 0; i < n && out.markers.length < LIMITS.markers; i++) {
         if (c[i] && !Number.isNaN(c[i])) {
-          out.markers.push({ i, shape, position, color: opts.color || '#4FA3F7', text: opts.text ? String(opts.text).slice(0, 20) : '' });
+          out.markers.push({ i, shape, position, size, color: opts.color || '#4FA3F7', text: opts.text ? String(opts.text).slice(0, 20) : '' });
         }
       }
     },
@@ -299,7 +302,7 @@ function run({ code, data, inputs = {}, ctx = {} }) {
   }
   // A backtest over a date range shows only its report: a value per bar for each plot would be a lot
   // of memory over a million bars, for lines nobody sees.
-  if (ctx.noPlots) { out.plots = []; out.fills = []; out.hlines = []; out.markers = []; out.drawings = []; out.notices = []; }
+  if (ctx.noPlots) { out.plots = []; out.fills = []; }
   return { ok: true, result: { ...out, logs } };
 }
 

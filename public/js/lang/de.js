@@ -1,5 +1,7 @@
 // German UI text (js/i18n.js). Same keys as en.js; keep every {placeholder}.
 export default {
+  'app.hdr.undo': 'Zeichnung rückgängig machen (Ctrl/Cmd+Z)',
+  'app.hdr.redo': 'Zeichnung wiederholen (Ctrl/Cmd+Shift+Z)',
   'draw.favorites.title': 'Bevorzugte Zeichenwerkzeuge',
   'draw.favorites.add': '{tool} zu Favoriten hinzufügen',
   'draw.favorites.remove': '{tool} aus Favoriten entfernen',
@@ -531,6 +533,7 @@ export default {
   'draw.durD': '{n}T',
   'draw.durH': '{n}Std',
   'draw.durM': '{n}Min',
+  'draw.durS': '{n}Sek',
   'draw.target': 'Ziel {price} ({pct})',
   'draw.stop': 'Stop {price} ({pct})',
   'draw.longRR': 'Long · CRV {rr}',
@@ -564,6 +567,7 @@ export default {
   'search.title.compare': 'Symbol vergleichen',
   'search.title.alert': 'Symbol für den Alarm',
   'search.popular': 'Beliebt',
+  'search.cryptocap': 'Krypto-Marktkapitalisierung und Dominanz',
   'search.searching': 'Suche…',
   'search.typeToSearch': 'Tippe, um zu suchen.',
   'search.dataFrom': 'Daten von {source}',
@@ -1551,9 +1555,9 @@ export default {
   'ed.deleted': '„{name}“ gelöscht.',
   'ed.doc.structure': 'Aufbau',
   'ed.doc.data': 'Daten (Arrays, ein Wert pro Kerze, älteste zuerst)',
-  'ed.doc.dataText': '{series}, <code>n</code> = Anzahl der Kerzen, <code>symbol</code>, <code>timeframe.seconds</code>, <code>timeframe.intraday</code>. Nutze normales JavaScript: <code>close.map((c, i) =&gt; c - open[i])</code>.',
+  'ed.doc.dataText': '{series}, <code>n</code> = Anzahl der Kerzen, <code>symbol</code>, <code>timeframe.seconds</code>, <code>timeframe.intraday</code>. Nutze normales JavaScript: <code>close.map((c, i) =&gt; c - open[i])</code>. <code>time_utc</code> enthält schreibgeschützte UTC-Epochensekunden; <code>time</code> bleibt um den Chart-Offset verschoben.',
   'ed.doc.inputs': 'Eingaben (in den Einstellungen des Indikators angezeigt)',
-  'ed.doc.inputsText': '<code>input(title, 14)</code> Zahl · <code>input(title, true)</code> Checkbox · <code>input(title, \'EMA\', { options: [\'EMA\', \'SMA\'] })</code> Liste. Optionen: <code>min max step</code>.',
+  'ed.doc.inputsText': '<code>input(title, \'#000000\', { type: \'color\' })</code> Farbauswahl · <code>input(title, 14)</code> Zahl · <code>input(title, true)</code> Checkbox · <code>input(title, \'EMA\', { options: [\'EMA\', \'SMA\'] })</code> Liste. Optionen: <code>min max step</code>.',
   'ed.doc.output': 'Ausgabe',
   'ed.doc.plot': '<code>plot(values, { title, color, style, width })</code> — style: <code>line</code>, <code>histogram</code>, <code>dots</code>, <code>step</code>. <code>color</code> kann eine Farbe oder ein Array/eine Funktion mit einer Farbe pro Kerze sein. Gibt eine ID für <code>fill</code> zurück.',
   'ed.doc.levels': '<code>hline(70, { color })</code> horizontales Level · <code>fill(a, b, { color })</code> schattiert zwischen zwei Plots (oder zwei Zahlen) · <code>marker(conditions, { position: \'above\'|\'below\', shape: \'up\'|\'down\'|\'circle\'|\'square\', color, text })</code> markiert jede Kerze, bei der die Bedingung wahr ist · <code>log(...)</code> gibt in dieser Konsole aus.',
@@ -1632,4 +1636,16 @@ export default {
   'comm.pub.opened': 'GitHub wurde in deinem Browser geöffnet: Klicke auf „Submit new issue“, um zu veröffentlichen.',
   'comm.pub.openedPaste': 'GitHub wurde in deinem Browser geöffnet. Das Skript ist lang, füge es also in das Feld Code ein und klicke dann auf „Submit new issue“.',
   'comm.pub.openedPasteCopied': 'GitHub wurde in deinem Browser geöffnet. Das Skript ist lang, füge es also in das Feld Code ein (es liegt in deiner Zwischenablage) und klicke dann auf „Submit new issue“.',
+
+  // Crypto market cap and dominance (js/cryptocap.js)
+  'cryptocap.name.total': 'Gesamte Krypto-Marktkapitalisierung',
+  'cryptocap.name.total2': 'Krypto-Marktkapitalisierung ohne BTC',
+  'cryptocap.name.total3': 'Krypto-Marktkapitalisierung ohne BTC und ETH',
+  'cryptocap.name.btcD': 'Bitcoin-Dominanz, %',
+  'cryptocap.name.ethD': 'Ethereum-Dominanz, %',
+  'cryptocap.name.usdtD': 'Tether-Dominanz, %',
+  'cryptocap.err.server': 'Charts der Krypto-Marktkapitalisierung brauchen den Wickline-Server (die Desktop-App hat ihn eingebaut).',
+  'cryptocap.err.unavailable': 'Daten von CoinMarketCap sind gerade nicht verfügbar: {reason}',
+  'cryptocap.err.daily': 'Die Krypto-Marktkapitalisierung gibt es nur als Tageswerte: Wähle einen Tages-, Wochen- oder Monatszeitraum.',
+  'cryptocap.err.unknown': 'Unbekanntes Symbol CRYPTOCAP:{symbol}. Verfügbar: TOTAL, TOTAL2, TOTAL3, BTC.D, ETH.D, USDT.D.',
 };

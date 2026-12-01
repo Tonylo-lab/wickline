@@ -1,5 +1,7 @@
 // Italian UI text (js/i18n.js). Same keys as en.js; keep every {placeholder}.
 export default {
+  'app.hdr.undo': 'Annulla disegno (Ctrl/Cmd+Z)',
+  'app.hdr.redo': 'Ripeti disegno (Ctrl/Cmd+Shift+Z)',
   'draw.favorites.title': 'Strumenti di disegno preferiti',
   'draw.favorites.add': 'Aggiungi {tool} ai preferiti',
   'draw.favorites.remove': 'Rimuovi {tool} dai preferiti',
@@ -531,6 +533,7 @@ export default {
   'draw.durD': '{n}g',
   'draw.durH': '{n}h',
   'draw.durM': '{n}m',
+  'draw.durS': '{n}s',
   'draw.target': 'Target {price} ({pct})',
   'draw.stop': 'Stop {price} ({pct})',
   'draw.longRR': 'Long · R:R {rr}',
@@ -564,6 +567,7 @@ export default {
   'search.title.compare': 'Confronta simbolo',
   'search.title.alert': 'Simbolo per l’avviso',
   'search.popular': 'Popolari',
+  'search.cryptocap': 'Capitalizzazione e dominanza crypto',
   'search.searching': 'Ricerca…',
   'search.typeToSearch': 'Scrivi per cercare.',
   'search.dataFrom': 'Dati da {source}',
@@ -1551,9 +1555,9 @@ export default {
   'ed.deleted': '“{name}” eliminato.',
   'ed.doc.structure': 'Struttura',
   'ed.doc.data': 'Dati (array, un valore per barra, dalla più vecchia)',
-  'ed.doc.dataText': '{series}, <code>n</code> = numero di barre, <code>symbol</code>, <code>timeframe.seconds</code>, <code>timeframe.intraday</code>. Usa il normale JavaScript: <code>close.map((c, i) =&gt; c - open[i])</code>.',
+  'ed.doc.dataText': '{series}, <code>n</code> = numero di barre, <code>symbol</code>, <code>timeframe.seconds</code>, <code>timeframe.intraday</code>. Usa il normale JavaScript: <code>close.map((c, i) =&gt; c - open[i])</code>. <code>time_utc</code> contiene secondi UTC dall’epoca, in sola lettura; <code>time</code> mantiene lo scostamento del grafico.',
   'ed.doc.inputs': 'Input (mostrati nelle impostazioni dell’indicatore)',
-  'ed.doc.inputsText': '<code>input(title, 14)</code> numero · <code>input(title, true)</code> casella · <code>input(title, \'EMA\', { options: [\'EMA\', \'SMA\'] })</code> elenco. Opzioni: <code>min max step</code>.',
+  'ed.doc.inputsText': '<code>input(title, \'#000000\', { type: \'color\' })</code> selettore colori · <code>input(title, 14)</code> numero · <code>input(title, true)</code> casella · <code>input(title, \'EMA\', { options: [\'EMA\', \'SMA\'] })</code> elenco. Opzioni: <code>min max step</code>.',
   'ed.doc.output': 'Output',
   'ed.doc.plot': '<code>plot(values, { title, color, style, width })</code> — style: <code>line</code>, <code>histogram</code>, <code>dots</code>, <code>step</code>. <code>color</code> può essere un solo colore o un array/funzione con un colore per barra. Restituisce un id per <code>fill</code>.',
   'ed.doc.levels': '<code>hline(70, { color })</code> livello orizzontale · <code>fill(a, b, { color })</code> ombreggia tra due tracciati (o due numeri) · <code>marker(conditions, { position: \'above\'|\'below\', shape: \'up\'|\'down\'|\'circle\'|\'square\', color, text })</code> segna ogni barra in cui la condizione è vera · <code>log(...)</code> stampa in questa console.',
@@ -1632,4 +1636,16 @@ export default {
   'comm.pub.opened': 'GitHub si è aperto nel browser: premi “Submit new issue” per pubblicare.',
   'comm.pub.openedPaste': 'GitHub si è aperto nel browser. Lo script è lungo: incollalo nella casella Code, poi premi “Submit new issue”.',
   'comm.pub.openedPasteCopied': 'GitHub si è aperto nel browser. Lo script è lungo: incollalo nella casella Code (è negli appunti), poi premi “Submit new issue”.',
+
+  // Crypto market cap and dominance (js/cryptocap.js)
+  'cryptocap.name.total': 'Capitalizzazione totale delle crypto',
+  'cryptocap.name.total2': 'Capitalizzazione crypto senza BTC',
+  'cryptocap.name.total3': 'Capitalizzazione crypto senza BTC ed ETH',
+  'cryptocap.name.btcD': 'Dominanza di Bitcoin, %',
+  'cryptocap.name.ethD': 'Dominanza di Ethereum, %',
+  'cryptocap.name.usdtD': 'Dominanza di Tether, %',
+  'cryptocap.err.server': 'I grafici della capitalizzazione crypto richiedono il server di Wickline (l’app desktop lo include).',
+  'cryptocap.err.unavailable': 'I dati di CoinMarketCap non sono disponibili al momento: {reason}',
+  'cryptocap.err.daily': 'La capitalizzazione crypto ha dati giornalieri: scegli un timeframe giornaliero, settimanale o mensile.',
+  'cryptocap.err.unknown': 'Simbolo sconosciuto CRYPTOCAP:{symbol}. Disponibili: TOTAL, TOTAL2, TOTAL3, BTC.D, ETH.D, USDT.D.',
 };

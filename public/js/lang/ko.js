@@ -1,5 +1,7 @@
 // Korean UI text (js/i18n.js). Same keys as en.js; keep every {placeholder}.
 export default {
+  'app.hdr.undo': '그리기 실행 취소 (Ctrl/Cmd+Z)',
+  'app.hdr.redo': '그리기 다시 실행 (Ctrl/Cmd+Shift+Z)',
   'draw.favorites.title': '즐겨찾는 그리기 도구',
   'draw.favorites.add': '{tool} 즐겨찾기에 추가',
   'draw.favorites.remove': '{tool} 즐겨찾기에서 제거',
@@ -531,6 +533,7 @@ export default {
   'draw.durD': '{n}일',
   'draw.durH': '{n}시간',
   'draw.durM': '{n}분',
+  'draw.durS': '{n}초',
   'draw.target': '목표 {price} ({pct})',
   'draw.stop': '손절 {price} ({pct})',
   'draw.longRR': '롱 · 손익비 {rr}',
@@ -564,6 +567,7 @@ export default {
   'search.title.compare': '비교 종목',
   'search.title.alert': '알림 종목',
   'search.popular': '인기',
+  'search.cryptocap': '암호화폐 시가총액 및 도미넌스',
   'search.searching': '검색 중…',
   'search.typeToSearch': '검색어를 입력하세요.',
   'search.dataFrom': '데이터 출처: {source}',
@@ -1551,9 +1555,9 @@ export default {
   'ed.deleted': '“{name}” 삭제됨.',
   'ed.doc.structure': '구조',
   'ed.doc.data': '데이터 (배열, 봉마다 값 하나, 오래된 순)',
-  'ed.doc.dataText': '{series}, <code>n</code> = 봉 개수, <code>symbol</code>, <code>timeframe.seconds</code>, <code>timeframe.intraday</code>. 일반 JavaScript를 사용하세요: <code>close.map((c, i) =&gt; c - open[i])</code>.',
+  'ed.doc.dataText': '{series}, <code>n</code> = 봉 개수, <code>symbol</code>, <code>timeframe.seconds</code>, <code>timeframe.intraday</code>. 일반 JavaScript를 사용하세요: <code>close.map((c, i) =&gt; c - open[i])</code>. <code>time_utc</code>는 읽기 전용 UTC 에포크 초이며, <code>time</code>은 차트 오프셋이 적용된 초를 유지합니다.',
   'ed.doc.inputs': '입력 (지표 설정에 표시)',
-  'ed.doc.inputsText': '<code>input(title, 14)</code> 숫자 · <code>input(title, true)</code> 체크박스 · <code>input(title, \'EMA\', { options: [\'EMA\', \'SMA\'] })</code> 목록. 옵션: <code>min max step</code>.',
+  'ed.doc.inputsText': '<code>input(title, \'#000000\', { type: \'color\' })</code> 색상 선택기 · <code>input(title, 14)</code> 숫자 · <code>input(title, true)</code> 체크박스 · <code>input(title, \'EMA\', { options: [\'EMA\', \'SMA\'] })</code> 목록. 옵션: <code>min max step</code>.',
   'ed.doc.output': '출력',
   'ed.doc.plot': '<code>plot(values, { title, color, style, width })</code> — style: <code>line</code>, <code>histogram</code>, <code>dots</code>, <code>step</code>. <code>color</code>는 색 하나 또는 봉마다 색을 지정하는 배열/함수입니다. <code>fill</code>에 쓸 id를 반환합니다.',
   'ed.doc.levels': '<code>hline(70, { color })</code> 수평 레벨 · <code>fill(a, b, { color })</code> 두 플롯(또는 두 숫자) 사이 음영 · <code>marker(conditions, { position: \'above\'|\'below\', shape: \'up\'|\'down\'|\'circle\'|\'square\', color, text })</code> 조건이 참인 모든 봉에 표시 · <code>log(...)</code> 이 콘솔에 출력.',
@@ -1632,4 +1636,16 @@ export default {
   'comm.pub.opened': '브라우저에서 GitHub가 열렸습니다. “Submit new issue”를 눌러 게시하세요.',
   'comm.pub.openedPaste': '브라우저에서 GitHub가 열렸습니다. 스크립트가 길어서 Code 입력란에 직접 붙여넣은 다음 “Submit new issue”를 누르세요.',
   'comm.pub.openedPasteCopied': '브라우저에서 GitHub가 열렸습니다. 스크립트가 길어서 Code 입력란에 붙여넣은 다음 (클립보드에 복사되어 있습니다) “Submit new issue”를 누르세요.',
+
+  // Crypto market cap and dominance (js/cryptocap.js)
+  'cryptocap.name.total': '암호화폐 전체 시가총액',
+  'cryptocap.name.total2': 'BTC 제외 암호화폐 시가총액',
+  'cryptocap.name.total3': 'BTC와 ETH 제외 암호화폐 시가총액',
+  'cryptocap.name.btcD': '비트코인 도미넌스, %',
+  'cryptocap.name.ethD': '이더리움 도미넌스, %',
+  'cryptocap.name.usdtD': '테더 도미넌스, %',
+  'cryptocap.err.server': '암호화폐 시가총액 차트에는 Wickline 서버가 필요합니다(데스크톱 앱에 내장되어 있습니다).',
+  'cryptocap.err.unavailable': '지금은 CoinMarketCap 데이터를 사용할 수 없습니다: {reason}',
+  'cryptocap.err.daily': '암호화폐 시가총액은 일별 데이터입니다. 일봉, 주봉 또는 월봉을 선택하세요.',
+  'cryptocap.err.unknown': '알 수 없는 심볼 CRYPTOCAP:{symbol}. 사용 가능: TOTAL, TOTAL2, TOTAL3, BTC.D, ETH.D, USDT.D',
 };

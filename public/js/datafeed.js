@@ -5,6 +5,8 @@
 //  BYBIT, BYBITF, OKX, OKXF  Bybit and OKX spot and perpetuals — see crypto-exchanges.js
 //  YAHOO     stocks, ETFs, funds, indices, forex, futures, bonds — Yahoo through the optional
 //            server, or Twelve Data (visitor's free key) + Yahoo's live stream on a static site
+//  CRYPTOCAP crypto market cap and dominance (TOTAL, BTC.D…), daily, from CoinMarketCap through
+//            the server — see cryptocap.js
 
 import { apiUrl, dataMode } from './env.js';
 import { historyReady, cryptoOlder, cryptoWindow, yahooOlder, prefetchHistory } from './history.js';
@@ -14,6 +16,7 @@ import { store } from './util.js';
 import { t } from './i18n.js';
 import { tfById, basePlan, aggregateUtc, groupBars, utcBucket, sessionStart } from './timeframes.js';
 import { EXCHANGE_SOURCES, isExchangeSource, ExchangeFeed, exchangeMarket, exchangeList, streamExchangeQuotes } from './crypto-exchanges.js';
+import { CryptocapFeed, streamCryptocapQuotes } from './cryptocap.js';
 
 // Any timeframe works (see timeframes.js); these are the ones the app has always had.
 export const TIMEFRAMES = ['1m', '5m', '15m', '30m', '1h', '2h', '4h', '1D', '1W', '1M'].map(tfById);
@@ -24,6 +27,7 @@ export const SOURCES = {
   BINANCEF: { name: 'Binance Futures', crypto: true, suffix: '.P' },
   COINBASE: { name: 'Coinbase', crypto: true },
   ...EXCHANGE_SOURCES,
+  CRYPTOCAP: { name: 'CoinMarketCap', crypto: false },
   YAHOO: { name: 'Yahoo Finance', crypto: false },
 };
 
@@ -153,7 +157,7 @@ class BinanceFeed {
   /** UTC klines → chart bars (grouped when the timeframe isn't native, in the viewer's time). */
   toChart(raw) {
     const bars = this.plan.agg ? aggregateUtc(raw, this.tf) : raw;
-    return bars.map((b) => ({ ...b, time: b.time + this.shift }));
+    return bars.map((b) => ({ ...b, utcTime: b.time, time: b.time + this.shift }));
   }
 
   /**
@@ -207,7 +211,7 @@ class BinanceFeed {
   liveBar() {
     const parts = [...this.recent.values()].sort((a, b) => a.time - b.time);
     if (!parts.length) return null;
-    return { ...groupBars(parts, () => this.liveStart)[0], time: this.liveStart + this.shift };
+    return { ...groupBars(parts, () => this.liveStart)[0], utcTime: this.liveStart, time: this.liveStart + this.shift };
   }
 
   async symbolInfo() {
@@ -334,11 +338,11 @@ class BinanceFeed {
       ws.onmessage = (ev) => {
         const d = JSON.parse(ev.data).data;
         if (!d) return;
-        if (d.e === 'aggTrade') tick({ time: Math.floor(d.T / 1000) + this.shift, price: +d.p, volume: +d.q });
+        if (d.e === 'aggTrade') tick({ time: Math.floor(d.T / 1000) + this.shift, utcTime: Math.floor(d.T / 1000), price: +d.p, volume: +d.q });
         else if (d.k) {
           const k = d.k;
           const raw = { time: Math.floor(k.t / 1000), open: +k.o, high: +k.h, low: +k.l, close: +k.c, volume: +k.v };
-          if (!this.plan.agg) { bars([{ ...raw, time: raw.time + this.shift }]); return; }
+          if (!this.plan.agg) { bars([{ ...raw, utcTime: raw.time, time: raw.time + this.shift }]); return; }
           this.remember([raw]);
           if (this.seeded) emitLive();
         }
@@ -409,7 +413,7 @@ class CoinbaseFeed {
   /** UTC candles → chart bars; a grouped first bar missing its start is dropped (timeframes.js). */
   toChart(raw) {
     const bars = this.agg ? aggregateUtc(raw, this.tf) : raw;
-    return bars.map((b) => ({ ...b, time: b.time + this.shift }));
+    return bars.map((b) => ({ ...b, utcTime: b.time, time: b.time + this.shift }));
   }
 
   async loadInitial() {
@@ -452,7 +456,7 @@ class CoinbaseFeed {
       ws.onmessage = (ev) => {
         const m = JSON.parse(ev.data);
         if (m.type === 'match' || m.type === 'last_match') {
-          tick({ time: Math.floor(Date.parse(m.time) / 1000) + this.shift, price: +m.price, volume: +m.size });
+          tick({ time: Math.floor(Date.parse(m.time) / 1000) + this.shift, utcTime: Math.floor(Date.parse(m.time) / 1000), price: +m.price, volume: +m.size });
         }
       };
       ws.onclose = () => {
@@ -667,7 +671,7 @@ class YahooFeed {
         if (this.dayVolume != null && t.v >= this.dayVolume) volume = t.v - this.dayVolume;
         this.dayVolume = t.v;
       }
-      tick({ time: Math.floor(t.t / 1000) + this.tzOffset, price: t.p, volume });
+      tick({ time: Math.floor(t.t / 1000) + this.tzOffset, utcTime: Math.floor(t.t / 1000), price: t.p, volume });
     });
 
     // Re-sync with official bars now and then. On a static site this spends the visitor's
@@ -710,6 +714,7 @@ export function createFeed(symbol, tf) {
   if (source === 'BINANCE' || source === 'BINANCEF') return new BinanceFeed(source, ticker, tf);
   if (source === 'COINBASE') return new CoinbaseFeed(ticker, tf);
   if (isExchangeSource(source)) return new ExchangeFeed(source, ticker, tf);
+  if (source === 'CRYPTOCAP') return new CryptocapFeed(ticker, tf);
   return new YahooFeed(ticker, tf);
 }
 
@@ -918,7 +923,8 @@ export class QuoteStream {
     for (const src of ['BINANCE', 'BINANCEF']) if (by[src]) this.startBinance(src, by[src], gen);
     if (by.COINBASE) this.startCoinbase(by.COINBASE, gen);
     for (const src of Object.keys(EXCHANGE_SOURCES)) if (by[src]) streamExchangeQuotes(this, src, by[src], gen);
-    const yahoo = Object.entries(by).filter(([k]) => !SOURCES[k]?.crypto).flatMap(([, v]) => v);
+    if (by.CRYPTOCAP) streamCryptocapQuotes(this, by.CRYPTOCAP, gen);
+    const yahoo = Object.entries(by).filter(([k]) => !SOURCES[k]?.crypto && k !== 'CRYPTOCAP').flatMap(([, v]) => v);
     if (yahoo.length) this.startYahoo(yahoo, gen);
   }
 

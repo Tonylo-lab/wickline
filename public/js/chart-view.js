@@ -7,6 +7,7 @@ import { createFeed, tfById, parseSymbol, displayTicker, isCryptoSymbol, sourceN
 import { tfIdOf } from './timeframes.js';
 import { INDICATORS, PALETTE, UP, DOWN, defaultParams, indicatorLabel, optionLabel, heikinAshi, heikinAshiAt } from './indicators.js';
 import { DrawingLayer, DRAW_COLORS, SYMBOL_SIZE, TOOLS, isSymbol } from './drawings.js';
+import { ShiftDragMeasure } from './shift-measure.js';
 import { applyEntryVisibility, isHidden, setHiddenFlag, syncMarkers } from './entry-visibility.js';
 import { closeFibPanel, fibPanelId, openFibPanel } from './fib-panel.js';
 import { closePointEditor, editablePoints, openPointEditor, pointEditorId, refreshPointEditor } from './point-editor.js';
@@ -15,8 +16,6 @@ import { BandFill, Countdown, TradeLines } from './primitives.js';
 import { engine, scriptStore } from './scripts.js';
 import { canRunCommunity } from './community.js';
 import { LIMITS, coerceParams, normalizeColorInput, safeColor, validInputKey } from './script-sanitize.js';
-import { ScriptDrawings } from './script-drawings.js';
-import { collectScriptNotices } from './script-drawings-data.js';
 import { positionSettingsPanel, readSettingsInput, renderSettingsInputs, settingsKeydown, settingsLayout } from './script-settings.js';
 import { esc, formatNumber, formatVolume, uid, withAlpha, fixed, decimalComma } from './util.js';
 import { t, lang, locale } from './i18n.js';
@@ -384,6 +383,7 @@ export class ChartView {
       formatPrice: (v) => this.formatPrice(v),
       onToolChange: (t) => this.hooks.onToolChange?.(this, t),
       onSelect: (d) => this.showDrawBar(d),
+      onHistoryChange: () => this.hooks.onDrawingHistory?.(this),
       theme: { bg: THEMES[currentTheme].bg, text: THEMES[currentTheme].strong },
     });
     this.countdown = new Countdown(this, { up: CANDLES.up, down: CANDLES.down });
@@ -403,11 +403,13 @@ export class ChartView {
   get lastBar() { return this.bars[this.bars.length - 1]; }
   mainValueAt(i) { return this.state.chartType === 'heikin' && this.ha[i] ? this.ha[i].close : this.bars[i]?.close; }
 
+  // meta.compact: values in the trillions (crypto market cap) read as 2.04T, like volume.
   priceFormat() {
+    if (this.meta.compact) return { type: 'custom', formatter: formatVolume, minMove: 1 };
     return priceFormatOf(this.meta.precision ?? 2);
   }
 
-  formatPrice(v) { return formatNumber(v, this.meta.precision ?? 2); }
+  formatPrice(v) { return this.meta.compact ? formatVolume(v) : formatNumber(v, this.meta.precision ?? 2); }
 
   indicatorFormat(def) {
     if (def.format === 'volume') return { type: 'custom', formatter: formatVolume, minMove: 1 };
@@ -419,6 +421,7 @@ export class ChartView {
     if (!Number.isFinite(v)) return '—';
     if (def.format === 'volume') return formatVolume(v);
     if (def.precision != null) return formatNumber(v, def.precision);
+    if (this.meta.compact) return formatVolume(v); // in the chart's own units (an EMA of TOTAL: 742.46B)
     const p = this.meta.precision ?? 2;
     return formatNumber(v, Math.abs(v) < 1 && p < 4 ? 4 : p);
   }
@@ -465,8 +468,26 @@ export class ChartView {
     return { x, y };
   }
 
+  middleEraseTarget(e, hit) {
+    if (!this.chartEl.contains(hit)) return null;
+    const pane = this.chart.panes()[0]?.getHTMLElement();
+    const point = !this.replayPick && !this.drag && pane?.contains(hit) ? this.paneCoords(e) : null;
+    return { layer: this.drawings, host: this.chartEl, point };
+  }
+
   // --- events ----------------------------------------------------------------
   bindEvents() {
+    this.shiftMeasure = new ShiftDragMeasure(this.chartEl, this.drawings, {
+      canStart: (point) => !this.destroyed && !this.rebuilding && !this.replayPick && !this.drag
+        && this.drawings.tool === 'cursor' && !this.drawings.pending && !this.drawings.drag && this.q('.overlay.loading').hidden
+        && (!point || !this.paperHit(point.y)),
+      pointAt: (e, outside) => {
+        const p = this.paneCoords(e, outside);
+        if (!p) return null;
+        return { x: Math.max(0, Math.min(this.chart.timeScale().width(), p.x)),
+          y: Math.max(0, Math.min(this.chart.panes()[0].getHeight(), p.y)) };
+      },
+    });
     this.el.addEventListener('pointerdown', (e) => {
       if (!e.target.closest('.lg-toggle')) this.hooks.onActivate?.(this);
     }, true);
@@ -855,8 +876,6 @@ export class ChartView {
   }
 
   removeEntrySeries(entry) {
-    this.clearScriptDrawings(entry);
-    entry.noticeState = null;
     const was = this.rebuilding;
     this.rebuilding = true;
     try {
@@ -943,8 +962,7 @@ export class ChartView {
     entry.lastRun = performance.now();
     const times = this.bars.map((b) => b.time);
     const dataGen = this.dataGen;
-    const noticeScope = JSON.stringify([script.code, entry.inst.params, this.state.symbol, this.tf.id, dataGen, times[0]]);
-    engine().run(script.code, this.bars, entry.inst.params, { tfSec: this.tf.sec, symbol: this.state.symbol, strategy: entry.inst.strategy }, entry.inst.scriptId)
+    engine().run(script.code, this.bars, entry.inst.params, { tfSec: this.tf.sec, symbol: this.state.symbol, tzOffset: this.meta.tzOffset, strategy: entry.inst.strategy }, entry.inst.scriptId)
       .then((res) => {
         if (this.destroyed || this.live.get(entry.inst.id) !== entry) return;
         if (dataGen !== this.dataGen) { entry.again = true; return; } // computed on bars the chart no longer shows: run again
@@ -952,14 +970,9 @@ export class ChartView {
         entry.error = null;
         entry.name = script.name;
         this.applyScriptResult(entry, res, times, hadError);
-        entry.noticeState = collectScriptNotices(entry.noticeState, noticeScope, times.at(-1), res.notices,
-          !!this.replay || isHidden(entry.inst) || !!entry.offChart);
-        for (const notice of entry.noticeState.pending) this.hooks.onScriptNotice?.(this, notice);
       })
       .catch((err) => {
         if (this.destroyed || this.live.get(entry.inst.id) !== entry) return;
-        this.clearScriptDrawings(entry);
-        entry.noticeState = null;
         if (err.restarted) { entry.again = true; return; } // another script hung; just try again
         entry.halted = !!err.halted; // timed out (scripts.js); the message is in the UI language
         entry.error = err.line ? t('chart.err.scriptLine', { line: err.line, message: err.message }) : err.message;
@@ -996,7 +1009,6 @@ export class ChartView {
       if (!structural && !entry.inst.colors?.[plot.key]) api.applyOptions({ color: plot.color });
       api.setData(times.map((t, i) => this.seriesPoint(entry, plot, i, t)));
     }
-    this.applyScriptDrawings(entry, res.drawings || [], times);
     // Markers go on the price series for overlays, else on the script's own first plot.
     const target = def.overlay ? this.main : entry.series[0]?.api;
     if (res.markers.length && target) {
@@ -1007,7 +1019,7 @@ export class ChartView {
       }
       // In bar order (script-sanitize.js sorts them) and never past the bars this run had.
       entry.markerData = res.markers.filter((m) => times[m.i] != null)
-        .map((m) => ({ time: times[m.i], position: m.position, shape: m.shape, color: m.color, text: m.text }));
+        .map((m) => ({ time: times[m.i], position: m.position, shape: m.shape, color: m.color, text: m.text, size: m.size }));
     } else {
       entry.markerData = [];
     }
@@ -1021,28 +1033,6 @@ export class ChartView {
     else this.updateLegend(this.lastCrosshair);
     if (changedParams) this.hooks.onChange?.(this);
     if (res.strategy) this.hooks.onStrategy?.(this, entry);
-  }
-
-  clearScriptDrawings(entry) {
-    if (entry.drawPrim && entry.drawTarget) {
-      try { entry.drawTarget.detachPrimitive(entry.drawPrim); } catch { /* series/chart already removed */ }
-    }
-    entry.drawPrim = null;
-    entry.drawTarget = null;
-    entry.drawData = [];
-  }
-
-  applyScriptDrawings(entry, drawings, times) {
-    const target = entry.def.overlay ? this.main : entry.series[0]?.api;
-    if (!target || !drawings.length) { this.clearScriptDrawings(entry); return; }
-    if (!entry.drawPrim || entry.drawTarget !== target) {
-      this.clearScriptDrawings(entry);
-      entry.drawTarget = target;
-      entry.drawPrim = new ScriptDrawings(() => entry.drawData, () => THEMES[currentTheme]);
-      target.attachPrimitive(entry.drawPrim);
-    }
-    entry.drawData = drawings.map((d) => ({ ...d, t1: times[d.i1], t2: times[d.i2] }));
-    entry.drawPrim.setHidden(isHidden(entry.inst) || !!entry.offChart);
   }
 
   /** Trade markers and entry→exit lines on the price series for a backtest result. */
@@ -1183,13 +1173,13 @@ export class ChartView {
    * properties as on the chart, in a worker of its own (the chart's keeps running), without plots.
    * → the engine's result (its `strategy` is the report).
    */
-  backtestBars(id, bars, { timeoutMs } = {}) {
+  backtestBars(id, bars, { timeoutMs, meta = {} } = {}) {
     const entry = this.live.get(id);
     const script = entry && scriptStore.get(entry.inst.scriptId);
     if (!script) return Promise.reject(new Error(t('chart.err.scriptDeleted')));
     if (script.community && !canRunCommunity()) return Promise.reject(new Error(t('chart.err.communityDesktopOnly')));
     return engine().run(script.code, bars, entry.inst.params,
-      { tfSec: this.tf.sec, symbol: this.state.symbol, strategy: entry.inst.strategy, noPlots: true },
+      { tfSec: this.tf.sec, symbol: this.state.symbol, tzOffset: meta.tzOffset, strategy: entry.inst.strategy, noPlots: true },
       `range:${entry.inst.scriptId}`, { timeoutMs });
   }
 
@@ -1202,6 +1192,7 @@ export class ChartView {
 
   /** Recreate every series in z-order: volume behind price, other overlays on top. */
   rebuildSeries() {
+    this.shiftMeasure?.cancel();
     this.rebuilding = true;
     try {
       for (const entry of [...this.live.values()]) this.removeIndicatorSeries(entry);
@@ -1303,7 +1294,7 @@ export class ChartView {
     this.hooks.onChange?.(this);
   }
 
-  setTool(tool) { this.drawings.setTool(tool); }
+  setTool(tool) { this.shiftMeasure.cancel(); this.drawings.setTool(tool); }
   cancelDrawing() { return this.drawings.cancel(); }
   deleteSelectedDrawing() { return this.drawings.deleteSelected(); }
   duplicateSelectedDrawing() { return this.drawings.duplicateSelected(); }
@@ -1405,6 +1396,7 @@ export class ChartView {
   }
 
   destroy() {
+    this.shiftMeasure.destroy();
     this.destroyed = true;
     clearInterval(this.replay?.timer);
     VIEWS.delete(this);
@@ -1518,6 +1510,7 @@ export class ChartView {
   }
 
   async load() {
+    this.shiftMeasure.cancel();
     const gen = ++this.loadGen;
     this.pauseReplay();
     this.feed?.close();
@@ -1589,12 +1582,7 @@ export class ChartView {
       if (this.replay) this.endReplay();
       this.bars = [];
       this.main.setData([]);
-      this.dataGen = (this.dataGen || 0) + 1;
-      for (const entry of this.live.values()) {
-        for (const { api } of entry.series) api.setData([]);
-        this.clearScriptDrawings(entry);
-        entry.noticeState = null;
-      }
+      for (const entry of this.live.values()) for (const { api } of entry.series) api.setData([]);
       this.seriesLen = 0;
       this.drawings.setContext(this.state.symbol, tf.sec);
       this.drawings.setBars(this.bars);
@@ -1748,11 +1736,7 @@ export class ChartView {
     for (const entry of this.live.values()) {
       // A script's lines hold the old bars until its worker answers. Cleared now, or their times stay on
       // the time scale next to the new ones, and the view jumps when they're replaced.
-      if (resetView && entry.script) {
-        for (const { api } of entry.series) api.setData([]);
-        this.clearScriptDrawings(entry);
-        entry.noticeState = null;
-      }
+      if (resetView && entry.script) for (const { api } of entry.series) api.setData([]);
       this.computeAndSet(entry);
     }
     for (const e of this.compareEntries.values()) this.renderCompare(e);
@@ -1810,7 +1794,7 @@ export class ChartView {
   }
 
   /** A single trade: moves the current bar (or starts the next one) right away. */
-  applyTick({ time, price, volume = 0 }) {
+  applyTick({ time, utcTime, price, volume = 0 }) {
     if (this.replay) return;
     const n = this.bars.length;
     if (!n || !Number.isFinite(price)) return;
@@ -1826,7 +1810,8 @@ export class ChartView {
       };
       this.markDirty(n - 1);
     } else if (bucket > last.time) {
-      this.bars.push({ time: bucket, open: price, high: price, low: price, close: price, volume });
+      const instant = Number.isFinite(utcTime) ? utcTime : time - (Number.isFinite(this.meta.tzOffset) ? this.meta.tzOffset : 0);
+      this.bars.push({ time: bucket, utcTime: instant + bucket - time, open: price, high: price, low: price, close: price, volume });
       this.markDirty(n);
     }
     this.lastTickAt = Date.now();
@@ -1874,7 +1859,7 @@ export class ChartView {
         const cur = this.bars[i]; // the streamed price is newer than a polled bar
         b = { ...nb, close: cur.close, high: Math.max(nb.high, cur.high), low: Math.min(nb.low, cur.low), volume: Math.max(nb.volume, cur.volume) };
       }
-      if (!sameBar(this.bars[i], b)) { this.bars[i] = { ...b }; this.markDirty(i); }
+      if (!sameBar(this.bars[i], b) || (Number.isFinite(b.utcTime) && b.utcTime !== this.bars[i].utcTime)) { this.bars[i] = { ...b }; this.markDirty(i); }
     }
   }
 
@@ -1922,6 +1907,7 @@ export class ChartView {
 
   /** Shows every loaded candle and lets the user click where the replay should start. */
   startReplayPick() {
+    this.shiftMeasure.cancel();
     if (!this.bars.length || !this.feed) return false;
     this.pauseReplay();
     if (this.replay) { this.bars = this.replay.all.slice(); this.renderAll(false); }
@@ -2493,7 +2479,8 @@ export class ChartView {
       if (!spec) return;
       const v = readSettingsInput(spec, t, { normalizeColorInput, textLimit: LIMITS.text });
       t.setAttribute('aria-invalid', String(v === undefined));
-      if (v === undefined || v === (entry.inst.params[spec.key] ?? spec.def)) return;
+      const current = Object.hasOwn(entry.inst.params, spec.key) ? entry.inst.params[spec.key] : undefined;
+      if (v === undefined || v === (current ?? spec.def)) return;
       entry.inst.params[spec.key] = v;
       if (this.bars.length) this.computeAndSet(entry);
       const name = entry.row?.querySelector('.lg-name');

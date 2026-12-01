@@ -2,6 +2,8 @@
 // {name} is filled in by t(key, { name }); a { one, other } value is a plural, picked by vars.n.
 // To add a language: copy this file to lang/<id>.js, translate the values, and add it to LANGUAGES in js/i18n.js.
 export default {
+  'app.hdr.undo': 'Undo drawing (Ctrl/Cmd+Z)',
+  'app.hdr.redo': 'Redo drawing (Ctrl/Cmd+Shift+Z)',
   'draw.favorites.title': 'Favorite drawing tools',
   'draw.favorites.add': 'Add {tool} to favorites',
   'draw.favorites.remove': 'Remove {tool} from favorites',
@@ -533,6 +535,7 @@ export default {
   'draw.durD': '{n}d',
   'draw.durH': '{n}h',
   'draw.durM': '{n}m',
+  'draw.durS': '{n}s',
   'draw.target': 'Target {price} ({pct})',
   'draw.stop': 'Stop {price} ({pct})',
   'draw.longRR': 'Long · R:R {rr}',
@@ -566,6 +569,7 @@ export default {
   'search.title.compare': 'Compare symbol',
   'search.title.alert': 'Symbol for the alert',
   'search.popular': 'Popular',
+  'search.cryptocap': 'Crypto market cap & dominance',
   'search.searching': 'Searching…',
   'search.typeToSearch': 'Type to search.',
   'search.dataFrom': 'Data from {source}',
@@ -1553,9 +1557,9 @@ export default {
   'ed.deleted': 'Deleted “{name}”.',
   'ed.doc.structure': 'Structure',
   'ed.doc.data': 'Data (arrays, one value per bar, oldest first)',
-  'ed.doc.dataText': '{series}, <code>n</code> = number of bars, <code>symbol</code>, <code>timeframe.seconds</code>, <code>timeframe.intraday</code>. Use normal JavaScript: <code>close.map((c, i) =&gt; c - open[i])</code>.',
+  'ed.doc.dataText': '{series}, <code>n</code> = number of bars, <code>symbol</code>, <code>timeframe.seconds</code>, <code>timeframe.intraday</code>. Use normal JavaScript: <code>close.map((c, i) =&gt; c - open[i])</code>. <code>time_utc</code> is read-only UTC epoch seconds; <code>time</code> remains chart-offset seconds.',
   'ed.doc.inputs': 'Inputs (shown in the indicator\'s settings)',
-  'ed.doc.inputsText': '<code>input(title, 14)</code> number · <code>input(title, true)</code> checkbox · <code>input(title, \'EMA\', { options: [\'EMA\', \'SMA\'] })</code> list. Options: <code>min max step</code>.',
+  'ed.doc.inputsText': '<code>input(title, \'#000000\', { type: \'color\' })</code> color picker · <code>input(title, 14)</code> number · <code>input(title, true)</code> checkbox · <code>input(title, \'EMA\', { options: [\'EMA\', \'SMA\'] })</code> list. Options: <code>min max step</code>.',
   'ed.doc.output': 'Output',
   'ed.doc.plot': '<code>plot(values, { title, color, style, width })</code> — style: <code>line</code>, <code>histogram</code>, <code>dots</code>, <code>step</code>. <code>color</code> can be one color or an array/function with a color per bar. Returns an id for <code>fill</code>.',
   'ed.doc.levels': '<code>hline(70, { color })</code> horizontal level · <code>fill(a, b, { color })</code> shade between two plots (or two numbers) · <code>marker(conditions, { position: \'above\'|\'below\', shape: \'up\'|\'down\'|\'circle\'|\'square\', color, text })</code> marks every bar where the condition is true · <code>log(...)</code> prints to this console.',
@@ -1634,4 +1638,16 @@ export default {
   'comm.pub.opened': 'GitHub opened in your browser: press “Submit new issue” to publish.',
   'comm.pub.openedPaste': 'GitHub opened in your browser. The script is long, so paste it into the Code box, then press “Submit new issue”.',
   'comm.pub.openedPasteCopied': 'GitHub opened in your browser. The script is long, so paste it into the Code box (it’s on your clipboard), then press “Submit new issue”.',
+
+  // Crypto market cap and dominance (js/cryptocap.js)
+  'cryptocap.name.total': 'Crypto total market cap',
+  'cryptocap.name.total2': 'Crypto market cap excluding BTC',
+  'cryptocap.name.total3': 'Crypto market cap excluding BTC and ETH',
+  'cryptocap.name.btcD': 'Bitcoin dominance, %',
+  'cryptocap.name.ethD': 'Ethereum dominance, %',
+  'cryptocap.name.usdtD': 'Tether dominance, %',
+  'cryptocap.err.server': 'Crypto market cap charts need the Wickline server (the desktop app has it built in).',
+  'cryptocap.err.unavailable': 'CoinMarketCap data is unavailable right now: {reason}',
+  'cryptocap.err.daily': 'Crypto market cap is daily data: choose a daily, weekly or monthly timeframe.',
+  'cryptocap.err.unknown': 'Unknown symbol CRYPTOCAP:{symbol}. Available: TOTAL, TOTAL2, TOTAL3, BTC.D, ETH.D, USDT.D.',
 };

@@ -2,11 +2,11 @@
 // Run directly: node test/script-settings.test.mjs (no DOM, package installation or chart required).
 import assert from 'node:assert/strict';
 import { positionSettingsPanel, readSettingsInput, renderSettingsInputs, settingsKeydown, settingsLayout } from '../public/js/script-settings.js';
+import { normalizeColorInput } from '../public/js/script-sanitize.js';
 
 let count = 0;
 const ok = (name, test) => { test(); count++; console.log(`  ok ${name}`); };
 const occurrences = (html, text) => html.split(text).length - 1;
-const cssColor = (value) => ({ blue: '#0000ff', green: '#008000', '#000000': '#000000', '#c0ffee': '#c0ffee' })[value] || null;
 const params = [
   { key: 'showBoxes', label: 'Show Boxes', type: 'bool', def: true, group: 'KILLZONES' },
   { key: 'asiaOn', label: 'ASIA', type: 'bool', def: true, group: 'KILLZONES', inline: 'asia' },
@@ -83,12 +83,12 @@ ok('built-in option translations retain the original saved option values', () =>
   assert.ok(html.includes('<option value="close" selected>Close translated</option>'));
 });
 
-ok('native swatches normalize saved CSS colors and fall back to the normalized declared default', () => {
-  const p = [{ key: 'c', label: 'Color', type: 'color', def: 'green' }];
-  assert.ok(renderSettingsInputs(p, { c: 'blue' }, { normalizeColorInput: cssColor }).includes('value="#0000ff"'));
-  assert.ok(renderSettingsInputs(p, { c: 'bogus' }, { normalizeColorInput: cssColor }).includes('value="#008000"'));
+ok('native swatches retain main hex normalization and fall back to the normalized declared default', () => {
+  const p = [{ key: 'c', label: 'Color', type: 'color', def: '#AaBBcC' }];
+  assert.ok(renderSettingsInputs(p, { c: ' #Ab12Ef ' }, { normalizeColorInput }).includes('value="#ab12ef"'));
+  assert.ok(renderSettingsInputs(p, { c: 'green' }, { normalizeColorInput }).includes('value="#aabbcc"'));
   assert.ok(renderSettingsInputs([{ ...p[0], def: '#000000' }]).includes('value="#000000"'));
-  assert.ok(renderSettingsInputs([{ ...p[0], def: 'bad' }]).includes('value="#4FA3F7"'));
+  assert.ok(renderSettingsInputs([{ ...p[0], def: 'bad' }]).includes('value="#000000"'));
 });
 
 ok('native HH:MM controls have minute precision, not a datetime or timezone conversion', () => {
@@ -127,8 +127,8 @@ ok('time edits accept exactly HH:MM with valid hour/minute limits', () => {
 });
 
 ok('color edits are normalized without replacing invalid edits with a fallback', () => {
-  assert.equal(readSettingsInput(params[2], { value: '#c0ffee' }, { normalizeColorInput: cssColor }), '#c0ffee');
-  assert.equal(readSettingsInput(params[2], { value: 'bogus' }, { normalizeColorInput: cssColor }), undefined);
+  assert.equal(readSettingsInput(params[2], { value: '#c0ffee' }, { normalizeColorInput }), '#c0ffee');
+  assert.equal(readSettingsInput(params[2], { value: 'bogus' }, { normalizeColorInput }), undefined);
   assert.equal(readSettingsInput(params[2], { value: '#abc' }), undefined);
 });
 
@@ -232,7 +232,7 @@ ok('sanitized worker metadata reaches actual script definitions and the grouped 
   const html = renderSettingsInputs(def.params, {});
   assert.equal(occurrences(html, '<fieldset'), 3);
   assert.equal(occurrences(html, 'data-param='), params.length);
-  assert.equal(def.plots.length, 0); // drawing-only indicators create no generated plot color options
+  assert.equal(def.plots.length, 0); // settings with no plots create no generated plot color options
 });
 
 ok('inputsInLegend false is opt-in; built-ins and legacy scripts retain their labels', () => {
@@ -272,6 +272,29 @@ ok('duplicate input/change events and incomplete times do not cause reruns or ov
   assert.equal(v.changes, 1);
   v.onSettingsInput('study', control('unknown', 'bad'));
   assert.equal(v.changes, 1);
+});
+
+ok('actual chart edit deduplication ignores inherited saved properties for valid keys', () => {
+  const definition = scriptDef(sanitizeResult({ inputs: [{ key: 'toString', title: 'Text', type: 'text', def: 'default' }] }, { bars: 0 }));
+  const { v, entry } = chartView(definition);
+  entry.inst.params = Object.create({ toString: 'inherited' });
+  v.onSettingsInput('study', control('toString', 'default'));
+  assert.equal(v.changes, 0);
+  assert.equal(Object.hasOwn(entry.inst.params, 'toString'), false);
+  v.onSettingsInput('study', control('toString', 'saved'));
+  v.onSettingsInput('study', control('toString', 'saved'));
+  assert.equal(entry.inst.params.toString, 'saved');
+  assert.equal(v.changes, 1);
+});
+
+ok('saved key normalization bounds values and excludes unsafe keys/nonfinite numbers', () => {
+  const params = JSON.parse('{"__proto__":1,"constructor":2,"prototype":3,"bad.key":4}');
+  Object.assign(params, { valid_key: 'x'.repeat(1001), toString: false, valueOf: 0, badNumber: Infinity });
+  const result = normalizeChartState({ indicators: [{ type: 'script', scriptId: 'local', params }] });
+  assert.deepEqual(result.indicators[0].params, { valid_key: 'x'.repeat(1000), toString: false, valueOf: 0 });
+  const many = Object.fromEntries(Array.from({ length: 120 }, (_, i) => ['key' + i, i]));
+  const bounded = normalizeChartState({ indicators: [{ type: 'script', scriptId: 'local', params: many }] });
+  assert.equal(Object.keys(bounded.indicators[0].params).length, 100);
 });
 
 ok('real persisted keyed settings survive workspace storage/normalization and reset clears overrides', () => {

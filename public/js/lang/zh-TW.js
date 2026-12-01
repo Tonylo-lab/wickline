@@ -1,5 +1,7 @@
 // Traditional Chinese UI text (js/i18n.js). Same keys as en.js; keep every {placeholder}.
 export default {
+  'app.hdr.undo': '復原繪圖 (Ctrl/Cmd+Z)',
+  'app.hdr.redo': '重做繪圖 (Ctrl/Cmd+Shift+Z)',
   'draw.favorites.title': '常用繪圖工具',
   'draw.favorites.add': '收藏{tool}',
   'draw.favorites.remove': '取消收藏{tool}',
@@ -531,6 +533,7 @@ export default {
   'draw.durD': '{n} 天',
   'draw.durH': '{n} 小時',
   'draw.durM': '{n} 分鐘',
+  'draw.durS': '{n} 秒',
   'draw.target': '停利 {price} ({pct})',
   'draw.stop': '停損 {price} ({pct})',
   'draw.longRR': '做多 · 風報比 {rr}',
@@ -564,6 +567,7 @@ export default {
   'search.title.compare': '比較商品',
   'search.title.alert': '警示商品',
   'search.popular': '熱門',
+  'search.cryptocap': '加密貨幣市值與占比',
   'search.searching': '搜尋中…',
   'search.typeToSearch': '輸入文字以搜尋。',
   'search.dataFrom': '資料來自 {source}',
@@ -1551,9 +1555,9 @@ export default {
   'ed.deleted': '已刪除「{name}」。',
   'ed.doc.structure': '結構',
   'ed.doc.data': '資料（陣列，每根K線一個值，由舊到新）',
-  'ed.doc.dataText': '{series}，<code>n</code> = K線數量，<code>symbol</code>、<code>timeframe.seconds</code>、<code>timeframe.intraday</code>。可使用一般的 JavaScript：<code>close.map((c, i) =&gt; c - open[i])</code>。',
+  'ed.doc.dataText': '{series}，<code>n</code> = K線數量，<code>symbol</code>、<code>timeframe.seconds</code>、<code>timeframe.intraday</code>。可使用一般的 JavaScript：<code>close.map((c, i) =&gt; c - open[i])</code>。 <code>time_utc</code> 是唯讀的 UTC 紀元秒數，<code>time</code> 仍為圖表偏移秒數。',
   'ed.doc.inputs': '輸入（顯示在指標設定中）',
-  'ed.doc.inputsText': '<code>input(title, 14)</code> 數字 · <code>input(title, true)</code> 核取方塊 · <code>input(title, \'EMA\', { options: [\'EMA\', \'SMA\'] })</code> 清單。選項：<code>min max step</code>。',
+  'ed.doc.inputsText': '<code>input(title, \'#000000\', { type: \'color\' })</code> 選色器 · <code>input(title, 14)</code> 數字 · <code>input(title, true)</code> 核取方塊 · <code>input(title, \'EMA\', { options: [\'EMA\', \'SMA\'] })</code> 清單。選項：<code>min max step</code>。',
   'ed.doc.output': '輸出',
   'ed.doc.plot': '<code>plot(values, { title, color, style, width })</code> — style：<code>line</code>、<code>histogram</code>、<code>dots</code>、<code>step</code>。<code>color</code> 可以是單一顏色，也可以是為每根K線指定顏色的陣列或函式。會傳回一個 id，供 <code>fill</code> 使用。',
   'ed.doc.levels': '<code>hline(70, { color })</code> 水平線 · <code>fill(a, b, { color })</code> 在兩個繪圖（或兩個數值）之間填色 · <code>marker(conditions, { position: \'above\'|\'below\', shape: \'up\'|\'down\'|\'circle\'|\'square\', color, text })</code> 在條件為真的每根K線上加上標記 · <code>log(...)</code> 輸出到此主控台。',
@@ -1632,4 +1636,16 @@ export default {
   'comm.pub.opened': '已在瀏覽器中開啟 GitHub：按下「Submit new issue」即可發佈。',
   'comm.pub.openedPaste': '已在瀏覽器中開啟 GitHub。腳本較長，請將它貼到 Code 欄位，然後按下「Submit new issue」。',
   'comm.pub.openedPasteCopied': '已在瀏覽器中開啟 GitHub。腳本較長，請將它貼到 Code 欄位（已複製到剪貼簿），然後按下「Submit new issue」。',
+
+  // Crypto market cap and dominance (js/cryptocap.js)
+  'cryptocap.name.total': '加密貨幣總市值',
+  'cryptocap.name.total2': '不含 BTC 的加密貨幣市值',
+  'cryptocap.name.total3': '不含 BTC 和 ETH 的加密貨幣市值',
+  'cryptocap.name.btcD': '比特幣市值占比，%',
+  'cryptocap.name.ethD': '以太坊市值占比，%',
+  'cryptocap.name.usdtD': '泰達幣市值占比，%',
+  'cryptocap.err.server': '加密貨幣市值圖表需要 Wickline 伺服器（桌面應用程式已內建）。',
+  'cryptocap.err.unavailable': '暫時無法取得 CoinMarketCap 資料：{reason}',
+  'cryptocap.err.daily': '加密貨幣市值為日線資料：請選擇日線、週線或月線週期。',
+  'cryptocap.err.unknown': '未知代號 CRYPTOCAP:{symbol}。可用：TOTAL、TOTAL2、TOTAL3、BTC.D、ETH.D、USDT.D',
 };

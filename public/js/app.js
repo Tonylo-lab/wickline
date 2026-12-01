@@ -15,6 +15,7 @@ import {
 } from './theme.js';
 import { TOOLS, MAGNET_MODES } from './drawings.js';
 import { FavoriteToolsState, FavoriteToolsBar } from './favorite-tools.js';
+import { MiddleMouseEraser } from './middle-mouse-eraser.js';
 import { SymbolSearch } from './search.js';
 import { QuoteList } from './quote-list.js';
 import { cleanList, isSection, sectionName, symbolsOf, addSection, renameSection, removeSection, moveEntry } from './watchlist.js';
@@ -179,6 +180,15 @@ let activeView = null;
 let maximized = null;
 let crosshairOwner = null;
 
+// Resolve the real element under the pointer, even while the workspace owns pointer capture.
+new MiddleMouseEraser(chartsEl, (event) => {
+  const hit = document.elementFromPoint(event.clientX, event.clientY);
+  const view = views.find((v) => !v.destroyed && v.el.contains(hit));
+  if (!view) return null;
+  const target = view.middleEraseTarget(event, hit);
+  return target && { ...target, activate: () => setActive(view) };
+});
+
 function createView(state) {
   const v = new ChartView(chartsEl, state, {
     onActivate: (x) => setActive(x),
@@ -188,7 +198,6 @@ function createView(state) {
       trading.onViewChange(x);
     },
     onStrategy: (x, entry) => tester.onResult(x, entry),
-    onScriptNotice: (x, notice) => toast(`${displayTicker(x.state.symbol)} · ${notice.text}`),
     onAlpacaKey: () => openAlpacaKey(),
     onStatus: (x) => { if (x === activeView) syncStatus(); },
     onUpdate: (x) => { if (x === activeView) syncTitle(); trading.onChartUpdate(x); },
@@ -203,6 +212,7 @@ function createView(state) {
     onSymbol: (x, full) => chartChanged('symbol', x, full),
     onTimeframe: (x, tf) => chartChanged('interval', x, tf),
     onToolChange: (x, tool) => { if (x === activeView) setToolUI(tool); },
+    onDrawingHistory: (x) => { if (x === activeView) syncDrawingHistory(); },
     onMaximize: (x) => setMaximized(maximized === x ? null : x),
     onPopout: popout,
     onSearch: (x) => { setActive(x); search.open('open'); },
@@ -466,6 +476,7 @@ const HEADER_STEPS = ['hdr-1', 'hdr-2', 'hdr-3', 'hdr-4', 'hdr-5', 'hdr-6'];
 // If icons alone still don't fit, these move into the "⋯" menu, right-most first. The symbol,
 // timeframes and chart type always stay on the bar.
 const OVERFLOW = ['wl-btn', 'shot-btn', 'pop-btn', 'theme-btn', 'appearance-btn', 'settings-btn', 'log-btn', 'ext-btn',
+  'redo-btn', 'undo-btn',
   'layout-btn', 'alert-btn', 'tr-btn', 'rp-btn', 'st-btn', 'op-btn', 'nw-btn', 'hm-btn', 'sc-btn', 'ed-btn', 'ind-btn', 'compare-btn'];
 const moreBtn = $('#more-btn');
 const moreMenu = $('#more-menu');
@@ -506,6 +517,7 @@ function renderMoreMenu() {
       const item = document.createElement('button');
       item.className = `more-item${b.classList.contains('on') ? ' on' : ''}`;
       item.dataset.for = b.id;
+      item.disabled = b.disabled;
       item.title = b.title;
       item.setAttribute('role', 'menuitem');
       const icon = document.createElement('span');
@@ -531,7 +543,16 @@ moreMenu.addEventListener('click', (e) => {
 new ResizeObserver(fitHeader).observe(topbar);
 document.fonts?.ready.then(fitHeader);
 
+function syncDrawingHistory() {
+  for (const [id, enabled] of [['undo-btn', activeView?.drawings.canUndo], ['redo-btn', activeView?.drawings.canRedo]]) {
+    document.getElementById(id).disabled = !enabled;
+    const item = moreMenu.querySelector(`[data-for="${id}"]`);
+    if (item) item.disabled = !enabled;
+  }
+}
+
 function syncHeader() {
+  syncDrawingHistory();
   const v = activeView;
   if (!v) return;
   $('#symbol-ticker').textContent = v.ticker;
@@ -744,6 +765,8 @@ function toast(msg) {
 
 $('#chart-type').addEventListener('change', (e) => activeView?.setChartType(e.target.value));
 $('#log-btn').addEventListener('click', () => activeView?.setLogScale(!activeView.state.logScale));
+$('#undo-btn').addEventListener('click', () => activeView?.undoDrawing());
+$('#redo-btn').addEventListener('click', () => activeView?.redoDrawing());
 $('#shot-btn').addEventListener('click', () => activeView?.screenshot());
 $('#pop-btn').addEventListener('click', () => activeView && popout(activeView));
 $('#compare-btn').addEventListener('click', () => search.open('compare'));
