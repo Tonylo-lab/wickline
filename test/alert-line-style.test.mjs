@@ -202,11 +202,12 @@ try {
     assert.equal(options.axisLabelVisible, true);
     assert.equal(options.lineWidth, 1);
   });
-  for (const [style, code] of [['solid', 0], ['dashed', 2], ['dotted', 1]]) {
+  for (const [style, code] of [['solid', 0], ['dashed', 2], ['dotted', 4]]) {
     ok(`real ChartView maps ${style} to its native line style and selected color`, () => {
       const c = chart([{ ...legacy(), line: { visible: true, color: '#12abcd', style } }]); c.draw();
       assert.equal(c.created.length, 1);
       assert.equal(c.created[0].options().lineStyle, code);
+      assert.equal(c.created[0].options().lineWidth, style === 'dotted' ? 2 : 1);
       assert.equal(c.created[0].options().color, '#12ABCD');
       assert.equal(c.created[0].options().price, 100);
     });
@@ -224,7 +225,8 @@ try {
     assert.equal(c.view.alertLines.length, 0);
     assert.deepEqual(c.removed, [old]);
     a.line.visible = true; c.draw();
-    assert.equal(c.view.alertLines[0].options().lineStyle, 1);
+    assert.equal(c.view.alertLines[0].options().lineStyle, 4);
+    assert.equal(c.view.alertLines[0].options().lineWidth, 2);
     assert.equal(c.view.alertLines[0].options().color, '#ABCDEF');
   });
   ok('real chart appearance updates tolerate already-removed series lines', () => {

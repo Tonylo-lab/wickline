@@ -207,6 +207,37 @@ ok('touch, Shift and pressed buttons do not steal existing chart gestures', () =
   }
   c.destroy();
 });
+ok('existing alert labels keep the plus off their clickable area', () => {
+  const {c,v}=controller();
+  v.alertLineHit=()=>({id:'alert',label:true});
+  c.view.chartEl.fire('pointermove'); assert.equal(c.root.hidden,true);
+  v.alertLineHit=()=>({id:'alert',label:false});
+  c.view.chartEl.fire('pointermove'); assert.equal(c.root.hidden,false);
+  v.alertLineHit=()=>({id:'alert',label:true});
+  c.root.fire('pointermove'); assert.equal(c.root.hidden,true);
+  c.destroy();
+});
+ok('an explicitly opened plus menu is not dismissed by the alert-label hover rule', () => {
+  const {c,v}=controller();
+  c.view.chartEl.fire('pointermove'); c.open();
+  v.alertLineHit=()=>({id:'alert',label:true});
+  c.root.fire('pointermove'); assert.equal(c.menu.hidden,false);
+  c.destroy();
+});
+ok('quick-add remains available at an existing alert without covering its title', () => {
+  const {c,v}=controller(); v.alertLineHit=()=>({id:'alert',label:false});
+  c.view.chartEl.fire('pointermove');
+  assert.equal(c.root.hidden,false); assert.equal(c.root.style.left,'536px');
+  assert.equal(c.value.textContent,'-50.00');
+  c.button.fire('click'); assert.equal(c.menu.hidden,false); assert.equal(c.target.price,-50);
+  c.destroy();
+});
+ok('a tiny plot preserves alert-label access instead of covering it with quick-add', () => {
+  const {c,v}=controller(); v.alertLineHit=()=>({id:'alert',label:false});
+  v.chart.timeScale=()=>({width:()=>130});
+  c.view.chartEl.fire('pointermove'); assert.equal(c.root.hidden,true); assert.equal(c.guide.hidden,true);
+  c.destroy();
+});
 ok('plus leaves mousedown available to the app outside-click handlers', () => {
   const {c}=controller();
   assert.equal(c.button.fire('mousedown').stopped, undefined);

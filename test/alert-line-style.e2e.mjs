@@ -223,7 +223,7 @@ if (!process.versions.electron) {
     const expectLines = async (name,i=0) => {
       const all = await items(), symbol = await run(`${view(i)}.state.symbol`);
       // Independent oracle: do not import the product's normalization/style helper here.
-      const styles = {solid:0,dashed:2,dotted:1};
+      const styles = {solid:0,dashed:2,dotted:4};
       const expected = all.filter(a=>a.active&&a.symbol===symbol&&a.line?.visible!==false)
         .map(a=>({price:a.price,color:a.line?.color||'#FF9800',lineStyle:styles[a.line?.style||'dashed']})).sort((a,b)=>a.price-b.price);
       const actual = await lines(i);

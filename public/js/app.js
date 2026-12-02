@@ -224,6 +224,7 @@ function createView(state) {
     onEditScript: (x, id) => { if (id) editor.edit(id); },
     onSettings: () => openSettings(),
     onCreateAlert: (x, price) => openAlertDialog(x.state.symbol, price, x.meta.precision),
+    onEditAlertLine: (x, id) => { setActive(x); openAlertLineDialog(id); },
   });
   v.setAlerts(alerts.items);
   return v;

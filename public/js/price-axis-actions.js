@@ -51,6 +51,9 @@ export class PriceAxisActions {
     doc.body.append(this.menu);
 
     this.listen(view.chartEl, 'pointermove', (e) => this.move(e));
+    this.listen(this.root, 'pointermove', (e) => {
+      if (this.menu.hidden && view.alertLineHit?.(e)?.label) this.close();
+    });
     for (const host of [view.chartEl, this.root]) this.listen(host, 'pointerleave', (e) => {
       if (this.menu.hidden && !this.root.contains(e.relatedTarget) && !view.chartEl.contains(e.relatedTarget)
         && doc.activeElement !== this.button) this.close();
@@ -118,6 +121,9 @@ export class PriceAxisActions {
   move(e) {
     if (!this.menu.hidden) { if (!this.valid(this.target)) this.close(); return; }
     if (e.buttons || e.shiftKey || (e.pointerType && e.pointerType !== 'mouse') || !this.canUse()) { this.close(); return; }
+    // Existing alert titles and axis labels are clickable: do not cover them with the plus.
+    const alertHit = this.view.alertLineHit?.(e);
+    if (alertHit?.label) { this.close(); return; }
     const v = this.view, pane = v.chart.panes()[0], paneEl = pane?.getHTMLElement();
     if (!paneEl) { this.close(); return; }
     const r = v.chartEl.getBoundingClientRect(), pr = paneEl.getBoundingClientRect();
@@ -127,6 +133,8 @@ export class PriceAxisActions {
     const axis = v.chart.priceScale('right').width(), height = pane.getHeight();
     const x = e.clientX - r.left, y = e.clientY - pr.top;
     if (width < 30 || axis <= 0 || height < 28 || x < left || x > right + axis || y < 0 || y >= height) { this.close(); return; }
+    const titleWidth = Math.max(60, (v.chart.options?.()?.layout?.fontSize || 12) * 6);
+    if (alertHit && width < titleWidth + axis + 32) { this.close(); return; }
     const price = axisPrice(v.main, y, v.meta.precision);
     if (price == null) { this.close(); return; }
     this.point = { price, symbol: v.state.symbol, tf: v.state.tf, series: v.main, gen: v.loadGen };
@@ -134,7 +142,8 @@ export class PriceAxisActions {
     this.value.textContent = text;
     this.button.title = t('chart.priceActions', { price: text });
     this.button.setAttribute('aria-label', this.button.title);
-    this.root.style.left = `${r.left - cell.left + right - 28}px`;
+    // Keep quick-add available at an existing level, left of its title (including the chosen price).
+    this.root.style.left = `${r.left - cell.left + right - (alertHit ? titleWidth + axis + 32 : 28)}px`;
     // Clip the label, not the price coordinate, at the pane's top and bottom.
     this.root.style.top = `${pr.top - cell.top + Math.max(12, Math.min(y, height - 12)) - 12}px`;
     this.value.style.width = `${axis}px`;
