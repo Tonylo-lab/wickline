@@ -1,6 +1,6 @@
 # Script drawings
 
-This drawing API is additive and independent of the separate study-settings proposal. It works on current main with existing positional inputs; **this PR does not include grouped settings** (or keyed/inline inputs, time/textarea controls, legend-input or plot-editability options). ICT Pro's full UI needs both proposals, but generic drawing scripts need only this one.
+This PR adds bounded drawings to current main, where grouped/keyed settings from #34 are already merged. Drawing scripts work with both existing positional inputs and keyed/grouped inputs; the settings implementation remains unchanged. ICT Pro's settings UI is provided by main, while its drawing output needs this API.
 
 A complete drawing-only example using the existing input API:
 

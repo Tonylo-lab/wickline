@@ -86,6 +86,9 @@ A free, open-source charting platform.
 - **Working with several charts:**
   - **Sync across charts** (Layout menu): symbol, timeframe and crosshair, including pop-out windows. Change one chart and the rest follow.
   - Maximize any chart, or pop it out into its own window.
+  - **Saved layouts** (Layout menu → Saved layouts): type a name to save every chart's symbol, timeframe, chart type and indicators, the arrangement, sync settings and divider sizes. Click a name to bring it all back; × deletes it. Drawings stay saved with each symbol, so they come back too.
+- **Price-axis quick actions:** hover the main price pane or its right scale and click **+** to open an alert at that price or place a horizontal drawing. The menu keeps the chosen price; horizontal lines use the normal drawing styles, saving and undo/redo. Indicator panes are excluded.
+  - Each alert's price line can be shown or hidden, colored, and set to solid, dashed or dotted when creating the alert. Click the alert line, its chart title/price label, or its gear in the Alerts list to change these settings later. Ordinary drawing bodies retain selection/drag priority; alert labels stay accessible at a shared level. Hiding the line does not disable the alert; older alerts keep their visible orange dashed line. Dotted alert lines use clearly separated 2px dots so they remain distinguishable at fractional display scales and under the crosshair.
 - **Chart types:** candles, hollow candles, Heikin Ashi, bars, line, line with markers, step line, area, baseline, columns.
 - **Timeframes:** any number of minutes or hours: 1m, 2m, 3m, 10m, 45m, 90m, 1H, 3H, 6H, 12H… plus D, W and M, on every source (built from the exchange's own candles where it has no such interval, live too).
   - Star your favourites in the ▾ menu next to the timeframe buttons to keep them in the header.
@@ -110,6 +113,7 @@ A free, open-source charting platform.
   - **Volatility:** ATR, Historical Volatility, BB Width, Standard Deviation, ATR %, Chaikin Volatility, Ulcer Index, Mass Index, Relative Volatility Index.
 - Shaded bands and clouds; every setting and color is editable.
 - **Hide without removing:** the eye button next to an indicator in the legend hides everything it draws (lines, bands, markers, trade lines) and brings it back with the same settings. With two or more indicators, the eye next to the symbol hides or shows them all at once.
+- **Indicator templates** (Indicators → **Templates**): save a chart's indicators and strategies with their settings and colors under a name, then put the same set on any chart with a click. Using a template replaces the chart's indicators.
 - **Your own indicators in JavaScript**, with a built-in editor. See [below](#writing-your-own-indicators).
 - **Community scripts:** browse indicators and strategies other traders published (Indicators → **Community**), sort by most liked or newest, and add one to your chart with a click. Publish your own from the script editor. See [Sharing scripts](#sharing-scripts-with-everyone).
 
@@ -149,6 +153,7 @@ A free, open-source charting platform.
   - **Arrow symbols:** up and down arrows with an optional label (a count, a note…) and an adjustable size; the label and the arrow scale together.
   - **Analysis:** Fibonacci retracement, measure, long position, short position (click the entry, then the target; or click twice in one spot for a ready-made one).
 - **Editing:** drag drawings and their handles. Change colors from the drawing's toolbar, and hide the labels of a position or anchored VWAP there too. Duplicate a drawing (`Ctrl+D`), or lock it so it can't be dragged by accident (it can still be edited and deleted).
+- **Style templates:** the bookmark button in a drawing's toolbar saves its look (color, line style, thickness, Fib levels) under a name for that tool, and applies a saved one to the selected drawing. **Use for new drawings** makes it the look every new drawing of that tool starts with; **Reset default** goes back to the standard look.
 - **Undo / redo:** `Ctrl+Z` takes back the last change to a chart's drawings (placing, moving, resizing, restyling, deleting, clearing all), `Ctrl+Y` or `Ctrl+Shift+Z` puts it back. Each chart keeps the last 100 steps per symbol while the app is open.
 - **Favorite drawing tools:** star a tool in its menu to add it to a floating bar, in the order you star them. Click an icon to draw, or drag the grip to move the bar within the chart area. A long bar scrolls horizontally (the mouse wheel works too). Favorites and the bar's position are saved and shared with pop-out windows; unstar the last tool to hide the bar.
 - **Exact values:** double-click a drawing (or press the pencil in its toolbar) to type the price and date of each of its points, the entry, target and stop of a position, and a label for a line, level or rectangle, placed at its left, middle or right.
@@ -173,7 +178,7 @@ A free, open-source charting platform.
 
 | Your computer | File |
 | --- | --- |
-| **Windows** (almost every PC) | `Wickline-for-Windows-Portable-x.y.z.exe` (no install, just run it), or the installer `Wickline-for-Windows-Setup-x.y.z.exe` (adds a Start menu entry, updates itself) |
+| **Windows** (almost every PC) | `Wickline-for-Windows-Portable-x.y.z.exe` (no install, just run it; it keeps its data in a `Wickline-data` folder next to the .exe), or the installer `Wickline-for-Windows-Setup-x.y.z.exe` (adds a Start menu entry, updates itself) |
 | **Mac with Apple silicon** (M1, M2, M3, M4 and later) | `Wickline-for-Mac-Apple-Silicon-x.y.z.dmg`. First launch: macOS warns once. **Don't click Move to Trash**: click **Cancel** (or **Done**), then **System Settings → Privacy & Security → Open Anyway** |
 | Mac with an Intel processor (older Macs) | `Wickline-Intel-Mac-x.y.z.dmg` |
 | Linux | `Wickline-Linux-x.y.z.AppImage` (any distribution, updates itself) or `Wickline-Linux-x.y.z.deb` (Debian, Ubuntu). Also as a Flatpak from [FlatPark](https://flatpark.org/apps/io.github.keptaduona.Wickline/) (community-maintained, packages the official AppImage) |
@@ -389,7 +394,7 @@ UTC provenance: Yahoo retains its original epoch timestamps, including historica
 - **Live updates:** saving a script updates every chart that uses it.
 - **Your own judgment:** a script can't harm your computer, but its signals can be wrong. Read a strategy before you trade on it.
 
-For bounded lines, boxes, labels, vertical lines and a table without synthetic plot data, see [Script drawings](docs/script-drawings.md). It also documents opt-in text collision avoidance, accessible overflow and local notices. Drawing-only overlays work with the existing `input()` API; grouped settings are not part of this change.
+For bounded lines, boxes, labels, vertical lines and a table without synthetic plot data, see [Script drawings](docs/script-drawings.md). It also documents opt-in text collision avoidance, accessible overflow and local notices. Drawing-only overlays work with both positional inputs and main's grouped/keyed settings; the settings implementation is unchanged.
 
 ### Sharing scripts with everyone
 

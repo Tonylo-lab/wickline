@@ -241,4 +241,69 @@ try {
 } finally {
   runner.run = previousRun; scriptStore.get = previousGet;
 }
+ok('replay newBars clears series, drawings, overflow and notices without resetting the view', () => {
+  const v = Object.create(ChartView.prototype), cleared = [];
+  const e = {script:true,def:{overlay:true},inst:{},series:[{api:{setData:(data)=>cleared.push(data)}}]};
+  v.main = {...view.main, setData:()=>{}};
+  v.applyScriptDrawings(e, result.drawings, [10,20,30,40]);
+  const oldPrimitive = e.drawPrim;
+  let overflowRemoved = 0;
+  oldPrimitive.textOverflow.element = {remove:()=>overflowRemoved++};
+  oldPrimitive.textLayout = [{status:'overflow'}];
+  e.noticeState = {scope:'old',seen:new Set(['old'])};
+  v.live = new Map([['draw',e]]); v.dataGen = 7;
+  v.state = {chartType:'candles',tf:'1h'}; v.bars = [{time:10}];
+  v.mainPoint = () => ({time:10,value:1}); v.compareEntries = new Map();
+  v.drawings = {setBars:()=>{}}; v.chart = {applyOptions:()=>{}};
+  for (const method of ['updateLegend','applyPaperMarkers','updateQuickTrade','updateToLatest']) v[method] = () => {};
+  v.resetView = () => assert.fail('replay must retain the current view');
+  let computed = 0;
+  v.computeAndSet = (entry) => {
+    computed++;
+    assert.equal(v.dataGen, 8); assert.deepEqual(cleared, [[]]);
+    assert.equal(entry.drawPrim, null); assert.equal(entry.noticeState, null);
+    assert.deepEqual(entry.drawData, []); assert.equal(oldPrimitive.chart, null);
+    assert.deepEqual(oldPrimitive.textLayout, []); assert.equal(oldPrimitive.textOverflow.element, null);
+    assert.equal(overflowRemoved, 1);
+  };
+  v.renderAll(false, true); assert.equal(computed, 1);
+});
+
+// A pending pre-replay worker reply must not repopulate the cleared geometry or emit a stale toast.
+try {
+  const v = Object.create(ChartView.prototype), emitted = [], pending = [];
+  const e = {script:true,inst:{id:'replay',scriptId:'local',params:{}},series:[]};
+  v.live = new Map([['replay',e]]); v.state = {symbol:'SAMPLE',tf:'1h',chartType:'candles'};
+  v.meta = {tzOffset:0}; v.dataGen = 1;
+  v.bars = [10,20].map((time)=>({time,open:1,high:2,low:0,close:1,volume:1}));
+  v.chart = {panes:()=>[],applyOptions:()=>{}}; v.main = {...view.main,setData:()=>{}};
+  v.compareEntries = new Map(); v.drawings = {setBars:()=>{}};
+  v.hooks = {onScriptNotice:(_,notice)=>emitted.push(notice)};
+  for (const method of ['buildLegend','updateLegend','applyPaperMarkers','updateQuickTrade','updateToLatest']) v[method] = () => {};
+  v.resetView = () => assert.fail('replay must retain the current view');
+  runner.run = () => new Promise((resolve)=>pending.push(resolve));
+  scriptStore.get = () => ({code:"indicator('Replay',{overlay:true});",name:'Replay'});
+  const output = (label) => sanitizeResult({meta:{name:'Replay',overlay:true},
+    drawings:[{type:'text',i1:0,p1:1,text:label}],notices:[{key:label,text:label}]}, {bars:1});
+  v.applyScriptResult(e, output('initial'), [10,20]);
+  e.noticeState = {scope:'old',seen:new Set(),pending:[]};
+  v.runScript(e, true); assert.equal(pending.length, 1);
+  v.replay = {idx:0}; v.bars = v.bars.slice(0,1);
+  v.renderAll(false, true);
+  assert.equal(v.dataGen, 2); assert.equal(e.drawPrim, null); assert.equal(e.noticeState, null);
+  e.lastRun = -Infinity; // Allow the coalesced rerun immediately, without a timing sleep.
+  pending[0](output('stale'));
+  await new Promise((resolve)=>setImmediate(resolve));
+  assert.equal(pending.length, 2); assert.equal(e.drawPrim, null);
+  assert.equal(e.noticeState, null); assert.deepEqual(emitted, []);
+  pending[1](output('current'));
+  await new Promise((resolve)=>setImmediate(resolve));
+  assert.equal(e.running, false); assert.equal(e.error, null);
+  assert.equal(e.drawData.length, 1); assert.equal(e.drawData[0].text, 'current');
+  assert.equal(e.drawData[0].t1, 10); assert.deepEqual(emitted, []);
+  assert.deepEqual(e.noticeState.pending, []);
+  count++; console.log('  ok real replay generation rejects pending old drawings/notices and accepts the current result');
+} finally {
+  runner.run = previousRun; scriptStore.get = previousGet;
+}
 console.log(`\n${count} script drawing checks passed`);
